@@ -1101,7 +1101,10 @@ __global__ void elem_generic_bf16_vec8_kernel(
     const int64_t m = idx / K_u4;
     const int64_t k = idx % K_u4;
 
-    uint4 va = (bcast == 4) ? a_u4[k] : a_u4[idx];
+    // Column broadcast has only M scalars. Do not issue a vector load at
+    // the expanded output index even if the scalar will replace it below.
+    uint4 va{};
+    if (bcast != 5) va = a_u4[bcast == 4 ? k : idx];
     uint4 vb{};
     if (b_u4 && nin >= 2) {
       if (bcast == 1) vb = b_u4[k];

@@ -6208,6 +6208,28 @@ void test_cuda_splitkv_op3_and_smallm_s3567_and_m40_sub() {
   std::printf("  splitkv op_kind=3 + smallm S=3,5,6,7 GLU PASSED\n");
 }
 
+void test_cuda_broadcast_column() {
+  constexpr int M = 11, K = 72;
+  std::vector<uint16_t> col(M), output(M * K);
+  for (int i = 0; i < M; ++i) col[i] = f32_to_bf16(i * 0.125f - 0.5f);
+  void *in = nullptr, *out = nullptr;
+  EXPECT_EQ(cudaMalloc(&in, M * 2), cudaSuccess);
+  EXPECT_EQ(cudaMalloc(&out, M * K * 2), cudaSuccess);
+  EXPECT_EQ(cudaMemcpy(in, col.data(), M * 2, cudaMemcpyHostToDevice), cudaSuccess);
+  LaserKernelShapeMetaC meta{};
+  laser_kernel_shape_meta_init(&meta);
+  meta.M = M; meta.K = K;
+  meta.op_kind = laser_hal::LASER_ELEM_CAST;
+  meta.bcast_mode = 5;
+  meta.dtype_in = meta.dtype_out = LASER_DTYPE_BF16;
+  uint64_t ins[] = {reinterpret_cast<uint64_t>(in)};
+  uint64_t outs[] = {reinterpret_cast<uint64_t>(out)};
+  EXPECT_EQ(laser_hal_dispatch_sm120("laser_elem_generic_sm120", ins, 1, outs, 1, &meta, 0), LASER_STATUS_OK);
+  EXPECT_EQ(cudaMemcpy(output.data(), out, output.size() * 2, cudaMemcpyDeviceToHost), cudaSuccess);
+  for (int i = 0; i < M * K; ++i) EXPECT_EQ(output[i], col[i / K]);
+  cudaFree(in); cudaFree(out);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -6232,6 +6254,7 @@ int main(int argc, char** argv) {
       std::fprintf(stderr, "FAIL: --run-cuda requested but no CUDA device available\n");
       return 1;
     }
+    test_cuda_broadcast_column();
     test_cuda_mirrored_ring_buffer();
     test_cuda_zero_copy_channel();
     test_cuda_static_arenas_and_hal_runtime();
