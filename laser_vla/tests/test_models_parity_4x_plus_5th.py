@@ -103,6 +103,7 @@ def test_exported_mlir_exists_and_compiles_with_laser_vla_enable_cpu(tmp_path: P
             "--iree-hal-target-device=cuda",
             "--iree-cuda-target=sm_120",
             "--iree-laser-vla-enable",
+            "--iree-laser-vla-forbid-llvmgpu-ptx=true",
             f"--iree-laser-vla-plan-out={plan_path}",
             "--compile-to=hal",
             "-o",
@@ -197,6 +198,7 @@ def test_stage1_and_stage2_cuda_parity_via_iree_and_laser_vla_run(
             "--iree-hal-target-device=cuda",
             "--iree-cuda-target=sm_120",
             "--iree-laser-vla-enable",
+            "--iree-laser-vla-forbid-llvmgpu-ptx=true",
             f"--iree-laser-vla-quant-tier={quant_tier}",
             f"--iree-laser-vla-plan-out={plan_path}",
             "-o",
@@ -250,7 +252,9 @@ def test_stage1_and_stage2_cuda_parity_via_iree_and_laser_vla_run(
                 *in_flags,
                 f"--warmup={warmup}",
                 "--iters=1",
-                "--whole_graph_capture=true",
+                "--cuda_use_streams=true",
+                f"--whole_graph_capture={str(bool(warmup)).lower()}",
+                f"--verify_bit_exact={str(bool(warmup)).lower()}",
                 "--fail_on_steady_alloc=true",
                 "--print_outputs=true",
                 f"--output=@{out_npy}",
@@ -262,6 +266,14 @@ def test_stage1_and_stage2_cuda_parity_via_iree_and_laser_vla_run(
         )
         assert run_proc.returncode == 0, f"laser-vla-run pass {idx} failed:\n{run_proc.stdout}\n{run_proc.stderr}"
         run_rep = json.loads(json_out.read_text(encoding="utf-8"))
+        if warmup:
+            assert run_rep["whole_graph_captured"] is True
+            assert run_rep["verified_invocations"] == 5
+            assert run_rep["bit_exact_verified"] is True
+            assert run_rep["graph_kernel_nodes"] > 0
+            assert run_rep["graph_alloc_nodes"] == run_rep["graph_free_nodes"] == 0
+        else:
+            assert run_rep["whole_graph_captured"] is False
         assert run_rep["steady_state_malloc_count"] == 0
 
     arr1, hal_out1 = _load_npy_as_f32_torch(out1_npy)
