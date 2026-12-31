@@ -1,3 +1,4 @@
+#include "laser_compensated.h"
 #include "laser_curated_sm120.h"
 #include "laser_fused_ops.h"
 #include "laser_generic_ops.h"
@@ -464,6 +465,36 @@ std::vector<KernelProvenanceC> list_sm120_kernel_provenance() {
           "kernels/fused_sm120_ops.cu",
       },
       {
+          "laser_pair_norm_sm120", "original_laser_vla", "laser-vla-local",
+          "compensated-bf16-v1", "csrc/kernels/compensated_sm120.cu",
+          "laser_pair_norm_sm120", "Laser-VLA Authors", "Apache-2.0",
+          "kernels/compensated_sm120.cu",
+      },
+      {
+          "laser_pair_gemm_sm120", "original_laser_vla", "laser-vla-local",
+          "compensated-bf16-v1", "csrc/kernels/compensated_sm120.cu",
+          "laser_pair_gemm_sm120", "Laser-VLA Authors", "Apache-2.0",
+          "kernels/compensated_sm120.cu",
+      },
+      {
+          "laser_pair_gelu_sm120", "original_laser_vla", "laser-vla-local",
+          "compensated-bf16-v1", "csrc/kernels/compensated_sm120.cu",
+          "laser_pair_gelu_sm120", "Laser-VLA Authors", "Apache-2.0",
+          "kernels/compensated_sm120.cu",
+      },
+      {
+          "laser_pair_rope_sm120", "original_laser_vla", "laser-vla-local",
+          "compensated-bf16-v1", "csrc/kernels/compensated_sm120.cu",
+          "laser_pair_rope_sm120", "Laser-VLA Authors", "Apache-2.0",
+          "kernels/compensated_sm120.cu",
+      },
+      {
+          "laser_pair_attention_sm120", "original_laser_vla", "laser-vla-local",
+          "compensated-bf16-v1", "csrc/kernels/compensated_sm120.cu",
+          "laser_pair_attention_sm120", "Laser-VLA Authors", "Apache-2.0",
+          "kernels/compensated_sm120.cu",
+      },
+      {
           "laser_patch_conv_sm120",
           "original_laser_vla",
           "laser-vla-local",
@@ -728,7 +759,23 @@ void dispatch_sm120_kernel(
 
   cudaError_t err = cudaSuccess;
   const char* effective_hit = kernel_id.c_str();
-  if (kernel_id == "apxinf_segmented_attn_l0") {
+  if (kernel_id == "laser_pair_norm_sm120") {
+    const size_t r = meta.has_residual ? 1 : 0;
+    if (inputs.size() != 3 + r || outputs.size() != 2 + r)
+      throw std::invalid_argument("invalid compensated normalization bindings");
+    err = launch_pair_norm(meta, get_in(0), r ? get_in(1) : nullptr, get_in(1 + r),
+                           get_in(2 + r), get_out(0), get_out(1), get_out(2), stream);
+  } else if (kernel_id == "laser_pair_gemm_sm120") {
+    if (inputs.size() != (meta.has_bias ? 4u : 3u) || outputs.size() != 1)
+      throw std::invalid_argument("invalid compensated projection bindings");
+    err = launch_pair_gemm(meta, get_in(0), get_in(1), get_in(2), get_in(3), get_out(0), stream);
+  } else if (kernel_id == "laser_pair_gelu_sm120") {
+    err = launch_pair_gelu(meta, get_in(0), get_out(0), get_out(1), stream);
+  } else if (kernel_id == "laser_pair_rope_sm120") {
+    err = launch_pair_rope(meta, get_in(0), get_in(1), get_in(2), get_out(0), stream);
+  } else if (kernel_id == "laser_pair_attention_sm120") {
+    err = launch_pair_attention(meta, get_in(0), get_out(0), get_out(1), stream);
+  } else if (kernel_id == "apxinf_segmented_attn_l0") {
     if (inputs.size() < 4 || outputs.empty()) {
       throw std::invalid_argument("apxinf_segmented_attn_l0 requires 4 inputs (q,k,v,offsets) and 1 output");
     }

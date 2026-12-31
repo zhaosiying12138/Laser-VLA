@@ -43,6 +43,7 @@ if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
       "${CUTLASS_INC}/../tools/util/include")
   cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}"
     CALL target_sources laser_hal_sm120 PRIVATE
+      "${CMAKE_SOURCE_DIR}/csrc/kernels/compensated_sm120.cu"
       "${CMAKE_SOURCE_DIR}/csrc/kernels/fused_sm120_ops.cu"
       "${CMAKE_SOURCE_DIR}/csrc/kernels/generic_sm120_ops.cu"
       "${CMAKE_SOURCE_DIR}/csrc/kernels/curated_tma_gemm_sm120.cu")

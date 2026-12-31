@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "laser_compensated.h"
 #include "laser_curated_sm120.h"
 #include "laser_generic_ops.h"
 #include "laser_hal_abi.h"
@@ -6306,6 +6307,131 @@ void test_cuda_chunk_workspace_reuse() {
   cudaFree(q); cudaFree(k); cudaFree(v); cudaFree(o); cudaFree(h0); cudaFree(ht);
 }
 
+void test_cuda_compensated_bf16() {
+  // A partial final query tile, a partial output fragment, and multiple heads.
+  constexpr int B = 2, H = 3, S = 19;
+  auto upload = [](const void* data, size_t bytes) {
+    void* p = nullptr;
+    EXPECT_EQ(cudaMalloc(&p, bytes), cudaSuccess);
+    if (data) EXPECT_EQ(cudaMemcpy(p, data, bytes, cudaMemcpyHostToDevice), cudaSuccess);
+    return p;
+  };
+  for (int D : {48, 64, 80}) {
+    const int Sp = (S + 15) & ~15;
+    const int count = B * H * S * D, half = D / 2;
+    std::vector<float> qkv(count * 3), ref(count);
+    std::vector<uint16_t> cos(S * half), sin(S * half), hi(count), lo(count);
+    for (int i = 0; i < count * 3; ++i)
+      qkv[i] = 0.7f * std::sin(0.193f * i) + 0.31f * std::cos(0.0022f * i);
+    for (int i = 0; i < S * half; ++i) {
+      cos[i] = f32_to_bf16(std::cos(0.017f * i));
+      sin[i] = f32_to_bf16(std::sin(0.017f * i));
+    }
+    const float scale = 1.f / std::sqrt(static_cast<float>(D));
+    for (int b = 0; b < B; ++b) for (int h = 0; h < H; ++h) {
+      auto rotated = [&](int s, int branch, int d) {
+        const int f = d % half, base = (((b * S + s) * 3 + branch) * H + h) * D + f;
+        const float c = bf16_to_f32(cos[s * half + f]), r = bf16_to_f32(sin[s * half + f]);
+        return d < half ? qkv[base] * c - qkv[base + half] * r
+                        : qkv[base + half] * c + qkv[base] * r;
+      };
+      for (int s = 0; s < S; ++s) {
+        double scores[S] = {}, z = 0;
+        for (int t = 0; t < S; ++t) {
+          for (int d = 0; d < D; ++d) scores[t] += rotated(s, 0, d) * rotated(t, 1, d);
+          scores[t] = std::exp(scores[t] * scale);
+          z += scores[t];
+        }
+        for (int d = 0; d < D; ++d) {
+          double v = 0;
+          for (int t = 0; t < S; ++t)
+            v += scores[t] * qkv[(((b * S + t) * 3 + 2) * H + h) * D + d];
+          ref[((b * S + s) * H + h) * D + d] = static_cast<float>(v / z);
+        }
+      }
+    }
+    auto* x = upload(qkv.data(), qkv.size() * 4);
+    auto* c = upload(cos.data(), cos.size() * 2);
+    auto* u = upload(sin.data(), sin.size() * 2);
+    auto* pack = upload(nullptr, 6 * B * H * Sp * D * 2);
+    auto* a = upload(nullptr, count * 2);
+    auto* l = upload(nullptr, count * 2);
+    laser_hal::KernelShapeMeta m{};
+    m.batch = B; m.q_heads = m.kv_heads = H; m.q_tokens = m.kv_tokens = S;
+    m.head_dim = D; m.scale = scale; m.layout_bhsd = 0;
+    std::vector<uint16_t> hi0, lo0;
+    for (int pdl : {0, 1}) {
+      m.use_pdl = pdl;
+      EXPECT_EQ(laser_hal::launch_pair_rope(m, x, c, u, pack, nullptr), cudaSuccess);
+      EXPECT_EQ(laser_hal::launch_pair_attention(m, pack, a, l, nullptr), cudaSuccess);
+      EXPECT_EQ(cudaMemcpy(hi.data(), a, count * 2, cudaMemcpyDeviceToHost), cudaSuccess);
+      EXPECT_EQ(cudaMemcpy(lo.data(), l, count * 2, cudaMemcpyDeviceToHost), cudaSuccess);
+      float worst = 0;
+      for (int i = 0; i < count; ++i) {
+        const float delta = std::abs(bf16_to_f32(hi[i]) + bf16_to_f32(lo[i]) - ref[i]);
+        if (!std::isfinite(delta)) { worst = INFINITY; break; }
+        worst = std::max(worst, delta);
+      }
+      std::printf("  Compensated BF16 attention D=%d PDL=%d max error %.8g\n", D, pdl, worst);
+      EXPECT_TRUE(worst < 0.00015f);
+      if (pdl) { EXPECT_TRUE(hi == hi0); EXPECT_TRUE(lo == lo0); }
+      else { hi0 = hi; lo0 = lo; }
+    }
+    cudaFree(x); cudaFree(c); cudaFree(u); cudaFree(pack); cudaFree(a); cudaFree(l);
+  }
+  constexpr int M = 13, K = 192, N = 96;
+  std::vector<float> x(M * K), residual(M * K), sum(M * K), got(M * N);
+  std::vector<uint16_t> gamma(K), beta(K), weight(N * K), bias(N), hi(M * N), lo(M * N);
+  for (int i = 0; i < M * K; ++i) {
+    x[i] = std::sin(0.011f * i); residual[i] = 0.18f * std::cos(i * 0.14f);
+  }
+  for (int i = 0; i < K; ++i) {
+    gamma[i] = f32_to_bf16(0.81f + 0.08f * std::cos(0.54f * i));
+    beta[i] = f32_to_bf16(0.11f * std::cos(0.37f * i));
+  }
+  for (int i = 0; i < N * K; ++i) weight[i] = f32_to_bf16(0.039f * std::sin(0.231f * i));
+  for (int j = 0; j < N; ++j) bias[j] = f32_to_bf16(0.12f * std::cos(0.4f * j));
+  auto* dx = upload(x.data(), x.size() * 4); auto* dr = upload(residual.data(), x.size() * 4);
+  auto* dg = upload(gamma.data(), K * 2); auto* db = upload(beta.data(), K * 2);
+  auto* da = upload(nullptr, x.size() * 2); auto* dl = upload(nullptr, x.size() * 2);
+  auto* ds = upload(nullptr, x.size() * 4); auto* dw = upload(weight.data(), weight.size() * 2);
+  auto* dbias = upload(bias.data(), N * 2); auto* dy = upload(nullptr, got.size() * 4);
+  laser_hal::KernelShapeMeta meta{};
+  meta.M = M; meta.N = N; meta.K = K; meta.has_residual = 1; meta.has_bias = 1; meta.eps = 1.e-5f;
+  EXPECT_EQ(laser_hal::launch_pair_norm(meta, dx, dr, dg, db, da, dl, ds, nullptr), cudaSuccess);
+  EXPECT_EQ(laser_hal::launch_pair_gemm(meta, da, dl, dw, dbias, dy, nullptr), cudaSuccess);
+  EXPECT_EQ(laser_hal::launch_pair_gelu(meta, dy, da, dl, nullptr), cudaSuccess);
+  EXPECT_EQ(cudaMemcpy(got.data(), dy, got.size() * 4, cudaMemcpyDeviceToHost), cudaSuccess);
+  EXPECT_EQ(cudaMemcpy(sum.data(), ds, sum.size() * 4, cudaMemcpyDeviceToHost), cudaSuccess);
+  EXPECT_EQ(cudaMemcpy(hi.data(), da, hi.size() * 2, cudaMemcpyDeviceToHost), cudaSuccess);
+  EXPECT_EQ(cudaMemcpy(lo.data(), dl, lo.size() * 2, cudaMemcpyDeviceToHost), cudaSuccess);
+  float worst = 0;
+  for (int m = 0; m < M; ++m) {
+    double mean = 0, var = 0;
+    for (int k = 0; k < K; ++k) {
+      int i = m * K + k;
+      EXPECT_EQ(sum[i], x[i] + residual[i]);
+      mean += sum[i] / double(K);
+    }
+    for (int k = 0; k < K; ++k) var += std::pow(sum[m * K + k] - mean, 2.) / K;
+    for (int n = 0; n < N; ++n) {
+      double v = bf16_to_f32(bias[n]);
+      for (int k = 0; k < K; ++k) {
+        double h = (sum[m * K + k] - mean) / std::sqrt(var + meta.eps);
+        v += (h * bf16_to_f32(gamma[k]) + bf16_to_f32(beta[k])) * bf16_to_f32(weight[n * K + k]);
+      }
+      const int i = m * N + n;
+      const float y = 0.5 * v * (1. + std::tanh(0.7978845608 * (v + 0.044715 * v * v * v)));
+      const float gelu = bf16_to_f32(hi[i]) + bf16_to_f32(lo[i]);
+      if (!std::isfinite(got[i]) || !std::isfinite(gelu)) worst = INFINITY;
+      worst = std::max(worst, std::max(std::abs(gelu - y), std::abs(got[i] - float(v))));
+    }
+  }
+  std::printf("  Compensated BF16 projection + GELU max error %.8g\n", worst);
+  EXPECT_TRUE(worst < 0.0001f);
+  for (void* p : {dx, dr, dg, db, da, dl, ds, dw, dbias, dy}) cudaFree(p);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -6332,6 +6458,7 @@ int main(int argc, char** argv) {
     }
     test_cuda_broadcast_column();
     test_cuda_chunk_workspace_reuse();
+    test_cuda_compensated_bf16();
     test_cuda_mirrored_ring_buffer();
     test_cuda_zero_copy_channel();
     test_cuda_static_arenas_and_hal_runtime();

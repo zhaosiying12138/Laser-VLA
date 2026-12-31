@@ -526,6 +526,61 @@
       "authors_or_org": "Laser-VLA Authors",
       "license": "Apache-2.0",
       "local_file": "csrc/kernels/cutlass_sm120_uncovered.cu"
+    },
+    {
+      "kernel_id": "laser_pair_norm_sm120",
+      "origin_kind": "original_laser_vla",
+      "source_repo": "laser-vla-local",
+      "commit_or_version": "compensated-bf16-v1",
+      "source_file": "csrc/kernels/compensated_sm120.cu",
+      "original_symbol": "laser_pair_norm_sm120",
+      "authors_or_org": "Laser-VLA Authors",
+      "license": "Apache-2.0",
+      "local_file": "csrc/kernels/compensated_sm120.cu"
+    },
+    {
+      "kernel_id": "laser_pair_gemm_sm120",
+      "origin_kind": "original_laser_vla",
+      "source_repo": "laser-vla-local",
+      "commit_or_version": "compensated-bf16-v1",
+      "source_file": "csrc/kernels/compensated_sm120.cu",
+      "original_symbol": "laser_pair_gemm_sm120",
+      "authors_or_org": "Laser-VLA Authors",
+      "license": "Apache-2.0",
+      "local_file": "csrc/kernels/compensated_sm120.cu"
+    },
+    {
+      "kernel_id": "laser_pair_gelu_sm120",
+      "origin_kind": "original_laser_vla",
+      "source_repo": "laser-vla-local",
+      "commit_or_version": "compensated-bf16-v1",
+      "source_file": "csrc/kernels/compensated_sm120.cu",
+      "original_symbol": "laser_pair_gelu_sm120",
+      "authors_or_org": "Laser-VLA Authors",
+      "license": "Apache-2.0",
+      "local_file": "csrc/kernels/compensated_sm120.cu"
+    },
+    {
+      "kernel_id": "laser_pair_rope_sm120",
+      "origin_kind": "original_laser_vla",
+      "source_repo": "laser-vla-local",
+      "commit_or_version": "compensated-bf16-v1",
+      "source_file": "csrc/kernels/compensated_sm120.cu",
+      "original_symbol": "laser_pair_rope_sm120",
+      "authors_or_org": "Laser-VLA Authors",
+      "license": "Apache-2.0",
+      "local_file": "csrc/kernels/compensated_sm120.cu"
+    },
+    {
+      "kernel_id": "laser_pair_attention_sm120",
+      "origin_kind": "original_laser_vla",
+      "source_repo": "laser-vla-local",
+      "commit_or_version": "compensated-bf16-v1",
+      "source_file": "csrc/kernels/compensated_sm120.cu",
+      "original_symbol": "laser_pair_attention_sm120",
+      "authors_or_org": "Laser-VLA Authors",
+      "license": "Apache-2.0",
+      "local_file": "csrc/kernels/compensated_sm120.cu"
     }
   ]
 }
