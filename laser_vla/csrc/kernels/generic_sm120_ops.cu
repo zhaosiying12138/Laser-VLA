@@ -13,6 +13,7 @@
 #include <math.h>
 #include <mutex>
 #include <stdexcept>
+#include <type_traits>
 
 namespace laser_hal {
 namespace {
@@ -161,7 +162,7 @@ __global__ void pad_bf16_rows_kernel(
 
 template <bool kOutNchw, bool kOutF32>
 __global__ void patch_conv_post_kernel(
-    const __nv_bfloat16* __restrict__ gemm_in,
+    const void* __restrict__ gemm_in,
     const void* __restrict__ bias_ptr,
     const void* __restrict__ pos_add_ptr,
     void* __restrict__ out_ptr,
@@ -171,13 +172,16 @@ __global__ void patch_conv_post_kernel(
 #if __CUDA_ARCH__ >= 900
   pdl_wait();
 #endif
+  // Preserve the accumulator precision of a requested FP32 convolution.
+  using Accum = std::conditional_t<kOutF32, float, __nv_bfloat16>;
+  auto* data = static_cast<const Accum*>(gemm_in);
   if constexpr (!kOutNchw) {
     const int64_t total = static_cast<int64_t>(B) * n_patches * out_c;
     for (int64_t idx = static_cast<int64_t>(blockIdx.x) * blockDim.x + threadIdx.x;
          idx < total;
          idx += static_cast<int64_t>(gridDim.x) * blockDim.x) {
       const int32_t oc = static_cast<int32_t>(idx % out_c);
-      float v = __bfloat162float(gemm_in[idx]);
+      float v = static_cast<float>(data[idx]);
       if (bias_ptr != nullptr) {
         v += kOutF32 ? static_cast<const float*>(bias_ptr)[oc]
                      : __bfloat162float(static_cast<const __nv_bfloat16*>(bias_ptr)[oc]);
@@ -193,7 +197,7 @@ __global__ void patch_conv_post_kernel(
       }
     }
   } else {
-    __shared__ __nv_bfloat16 tile[32][33];
+    __shared__ Accum tile[32][33];
     const int32_t b = static_cast<int32_t>(blockIdx.z);
     const int32_t oc_base = static_cast<int32_t>(blockIdx.x) * 32;
     const int32_t p_base = static_cast<int32_t>(blockIdx.y) * 32;
@@ -206,7 +210,7 @@ __global__ void patch_conv_post_kernel(
       const int32_t oc = oc_base + tx;
       if (p < n_patches && oc < out_c) {
         tile[ty + r][tx] =
-            gemm_in[(static_cast<int64_t>(b) * n_patches + p) * out_c + oc];
+            data[(static_cast<int64_t>(b) * n_patches + p) * out_c + oc];
       }
     }
     __syncthreads();
@@ -216,7 +220,7 @@ __global__ void patch_conv_post_kernel(
       const int32_t oc = oc_base + ty + r;
       const int32_t p = p_base + tx;
       if (oc < out_c && p < n_patches) {
-        float v = __bfloat162float(tile[tx][ty + r]);
+        float v = static_cast<float>(tile[tx][ty + r]);
         if (bias_ptr != nullptr) {
           v += kOutF32 ? static_cast<const float*>(bias_ptr)[oc]
                        : __bfloat162float(static_cast<const __nv_bfloat16*>(bias_ptr)[oc]);
@@ -1439,11 +1443,13 @@ cudaError_t launch_laser_patch_conv_sm120(
   const size_t wpad_off = (im2col_bytes + 255ULL) & ~255ULL;
   const size_t wpad_bytes = need_k_pad ? (static_cast<size_t>(out_c) * K_pad * sizeof(__nv_bfloat16)) : 0ULL;
   const size_t gemm_off = (wpad_off + wpad_bytes + 255ULL) & ~255ULL;
-  const size_t gemm_bytes = static_cast<size_t>(M_patches) * out_c * sizeof(__nv_bfloat16);
-  const bool direct_nhwc = (meta.out_nchw == 0 && dtype_out == LASER_DTYPE_BF16 &&
+  const size_t gemm_bytes = static_cast<size_t>(M_patches) * out_c *
+      (dtype_out == LASER_DTYPE_FP32 ? sizeof(float) : sizeof(__nv_bfloat16));
+  const bool direct_nhwc = (meta.out_nchw == 0 &&
+                            (dtype_out == LASER_DTYPE_BF16 || (!bias_ptr && !pos_add_ptr)) &&
                             (wpad_off + wpad_bytes) <= kPatchIm2colWsBytes);
   const bool direct_nchw_b1 = (meta.out_nchw != 0 && B == 1 && bias_ptr == nullptr &&
-                               pos_add_ptr == nullptr && dtype_out == LASER_DTYPE_BF16 &&
+                               pos_add_ptr == nullptr &&
                                (n_patches & 3) == 0 && (wpad_off + wpad_bytes) <= kPatchIm2colWsBytes);
   const bool scratch_post = (!direct_nhwc && !direct_nchw_b1 &&
                              (gemm_off + gemm_bytes) <= kPatchIm2colWsBytes);
@@ -1490,6 +1496,7 @@ cudaError_t launch_laser_patch_conv_sm120(
         gemm_meta.K = K_pad;
         gemm_meta.alpha = 1.0f;
         gemm_meta.precision_mode = LASER_PRECISION_BF16;
+        gemm_meta.dtype_out = dtype_out;
         gemm_meta.has_bias = (bias_ptr != nullptr) ? 1 : 0;
         gemm_meta.has_residual = (pos_add_ptr != nullptr) ? 1 : 0;
         gemm_meta.epilogue = (pos_add_ptr != nullptr) ? LASER_EPILOGUE_RESIDUAL_ADD : LASER_EPILOGUE_NONE;
@@ -1506,6 +1513,7 @@ cudaError_t launch_laser_patch_conv_sm120(
         gemm_meta.K = K_pad;
         gemm_meta.alpha = 1.0f;
         gemm_meta.precision_mode = LASER_PRECISION_BF16;
+        gemm_meta.dtype_out = dtype_out;
         gemm_meta.epilogue = LASER_EPILOGUE_NONE;
         gemm_meta.use_pdl = meta.use_pdl;
         if (try_cublaslt_matmul_sm120(
@@ -1514,13 +1522,14 @@ cudaError_t launch_laser_patch_conv_sm120(
           return cudaGetLastError();
         }
       } else {
-        auto* gemm_ws = reinterpret_cast<__nv_bfloat16*>(static_cast<uint8_t*>(ws_ptr) + gemm_off);
+        void* gemm_ws = static_cast<uint8_t*>(ws_ptr) + gemm_off;
         KernelShapeMeta gemm_meta{};
         gemm_meta.M = M_patches;
         gemm_meta.N = out_c;
         gemm_meta.K = K_pad;
         gemm_meta.alpha = 1.0f;
         gemm_meta.precision_mode = LASER_PRECISION_BF16;
+        gemm_meta.dtype_out = dtype_out;
         gemm_meta.epilogue = LASER_EPILOGUE_NONE;
         gemm_meta.use_pdl = meta.use_pdl;
         if (try_cublaslt_matmul_sm120(
