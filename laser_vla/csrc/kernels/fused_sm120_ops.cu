@@ -412,6 +412,19 @@ __global__ void fused_residual_rmsnorm_quant_vec16_kernel(
       uint4* dst4 = reinterpret_cast<uint4*>(static_cast<__nv_fp8_e4m3*>(y_out) + row * K + col);
       dst4[0] = quantize_e4m3x16(h_vals, inv_scale);
     }
+    if (blockIdx.x == 0 && scale_out != nullptr && sf_layout == LASER_SF_SWIZZLED_128X4) {
+      const int64_t num_k_blks = K >> 5;
+      const int64_t padded_rows = ((M + 127) / 128) * 128;
+      const int64_t padded_total = padded_rows * num_k_blks;
+      const int64_t live_total = M * num_k_blks;
+      for (int64_t p = threadIdx.x; p < padded_total; p += blockDim.x) {
+        if (p >= live_total) {
+          const int64_t pr = p / num_k_blks;
+          const int64_t pk = p - pr * num_k_blks;
+          scale_out[sf_offset(pr, pk, num_k_blks, sf_layout)] = 127u;
+        }
+      }
+    }
   } else {
     if (live) {
       uint8_t ue4m3 = 0u;
@@ -829,6 +842,19 @@ __global__ void fused_layernorm_quant_vec16_kernel(
       }
       uint4* dst4 = reinterpret_cast<uint4*>(static_cast<__nv_fp8_e4m3*>(y_out) + row * K + col);
       dst4[0] = quantize_e4m3x16(h_vals, inv_scale);
+    }
+    if (blockIdx.x == 0 && scale_out != nullptr && sf_layout == LASER_SF_SWIZZLED_128X4) {
+      const int64_t num_k_blks = K >> 5;
+      const int64_t padded_rows = ((M + 127) / 128) * 128;
+      const int64_t padded_total = padded_rows * num_k_blks;
+      const int64_t live_total = M * num_k_blks;
+      for (int64_t p = threadIdx.x; p < padded_total; p += blockDim.x) {
+        if (p >= live_total) {
+          const int64_t pr = p / num_k_blks;
+          const int64_t pk = p - pr * num_k_blks;
+          scale_out[sf_offset(pr, pk, num_k_blks, sf_layout)] = 127u;
+        }
+      }
     }
   } else {
     if (live) {

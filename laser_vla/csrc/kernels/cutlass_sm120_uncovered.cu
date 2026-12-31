@@ -1654,6 +1654,22 @@ __global__ void __launch_bounds__(256) quantize_mxfp8_1x32_vec_kernel(
       dst_sf[sf_idx] = e8m0;
     }
   }
+  // Block-scaled MMA consumes the whole 128-row scale tile. Padding rows must
+  // carry the neutral E8M0 exponent even when M is a partial tile. Leaving
+  // them untouched leaks a previous arena occupant into the hardware scale
+  // operand and can produce non-finite results in an otherwise finite GEMM.
+  if (blockIdx.x == 0 && sf_layout == LASER_SF_SWIZZLED_128X4) {
+    const int64_t padded_rows = ((M + 127) / 128) * 128;
+    const int64_t padded_total = padded_rows * num_k_blks;
+    const int64_t live_total = M * num_k_blks;
+    for (int64_t p = threadIdx.x; p < padded_total; p += blockDim.x) {
+      if (p >= live_total) {
+        const int64_t pr = p / num_k_blks;
+        const int64_t pk = p - pr * num_k_blks;
+        dst_sf[sf_swizzled_128x4_idx(pr, pk, num_k_blks)] = 127;
+      }
+    }
+  }
   __syncthreads();
   pdl_trigger();
 }
@@ -1696,6 +1712,18 @@ __global__ void quantize_mxfp8_1x32_fast_kernel(
       const int64_t col = k_start + i;
       if (col < K) {
         dst_fp8[row * K + col] = __nv_fp8_e4m3(vals[i] * inv_scale);
+      }
+    }
+  }
+  if (blockIdx.x == 0 && sf_layout == LASER_SF_SWIZZLED_128X4) {
+    const int64_t padded_rows = ((M + 127) / 128) * 128;
+    const int64_t padded_total = padded_rows * num_k_blks;
+    const int64_t live_total = M * num_k_blks;
+    for (int64_t p = threadIdx.x; p < padded_total; p += blockDim.x) {
+      if (p >= live_total) {
+        const int64_t pr = p / num_k_blks;
+        const int64_t pk = p - pr * num_k_blks;
+        dst_sf[sf_swizzled_128x4_idx(pr, pk, num_k_blks)] = 127;
       }
     }
   }
