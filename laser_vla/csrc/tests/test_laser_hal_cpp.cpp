@@ -4525,6 +4525,8 @@ void test_cuda_v23_nsys_hotspots() {
     EXPECT_EQ(cudaMalloc(&dsfb, sfb_sz), cudaSuccess);
     EXPECT_EQ(cudaMalloc(&dp1, pk_sz), cudaSuccess);
     EXPECT_EQ(cudaMalloc(&dp2, pk_sz), cudaSuccess);
+    EXPECT_EQ(cudaMemset(dp1, 0x55, pk_sz), cudaSuccess);
+    EXPECT_EQ(cudaMemset(dp2, 0xaa, pk_sz), cudaSuccess);
     EXPECT_EQ(cudaMemcpy(dw, hw.data(), hw.size(), cudaMemcpyHostToDevice), cudaSuccess);
     EXPECT_EQ(cudaMemcpy(dsfb, hsfb.data(), sfb_sz, cudaMemcpyHostToDevice), cudaSuccess);
 
@@ -4543,6 +4545,7 @@ void test_cuda_v23_nsys_hotspots() {
     EXPECT_EQ(cudaMemcpy(hp1.data(), dp1, pk_sz, cudaMemcpyDeviceToHost), cudaSuccess);
     EXPECT_EQ(cudaMemcpy(hp2.data(), dp2, pk_sz, cudaMemcpyDeviceToHost), cudaSuccess);
     EXPECT_TRUE(std::memcmp(hp1.data(), hp2.data(), pk_sz) == 0);
+    EXPECT_TRUE(std::all_of(hp1.end() - 1024, hp1.end(), [](uint8_t x) { return x == 0; }));
     cudaFree(dw); cudaFree(dsfb); cudaFree(dp1); cudaFree(dp2);
   }
 

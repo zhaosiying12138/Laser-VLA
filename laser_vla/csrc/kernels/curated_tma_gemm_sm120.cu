@@ -1370,6 +1370,11 @@ __global__ void __launch_bounds__(256) pack_mxfp8_nk_tile256_kernel(
                          (static_cast<uint32_t>(s4[2]) << 16) | (static_cast<uint32_t>(s4[3]) << 24);
       *reinterpret_cast<uint32_t*>(blk + kMxWBytes + ((wn * 8 + g) * 8 + nf) * 4) = packed4;
     }
+  } else {
+    // Odd steps share the preceding scale tile. The reserved bytes remain
+    // part of the packed ABI and must not leak a prior arena occupant.
+    static_assert(kMxWBlock - kMxWBytes == 256 * sizeof(uint32_t));
+    reinterpret_cast<uint32_t*>(blk + kMxWBytes)[tid] = 0;
   }
 }
 
