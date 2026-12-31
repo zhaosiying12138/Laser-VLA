@@ -57,3 +57,22 @@ def test_arena_rejects_unbounded_allocations():
     ir += ALLOC.replace('BUF', 'scratch') + DISPATCH + END
     proc = run(ir, '--laser-vla-emplace-arenas')
     assert proc.returncode != 0 and 'bounded constant allocation size' in proc.stderr
+
+
+def test_submitted_plan_uses_real_ranges_and_serial_order(tmp_path):
+    import json
+    ir = HEADER + ''.join(ALLOC.replace('BUF', key) for key in ('src', 'scratch', 'dst'))
+    path = tmp_path / 'submitted.json'
+    proc = run(ir + DISPATCH + BARRIER + COPY + BARRIER + END,
+               f'--laser-vla-emplace-arenas=plan-out={path}')
+    assert proc.returncode == 0, proc.stderr
+    plan = json.loads(path.read_text())
+    des = plan['des_summary']
+    assert des['basis'] == 'hal_commands'
+    assert des['dynamic_dispatches'] == 1 and des['copy_count'] == 1
+    assert des['copy_bytes'] == 1024
+    command, transfer = plan['predicted_slices']
+    assert command['bytes_in'] == command['bytes_out'] == 1024
+    assert command['t_start_us'] == 0 < command['t_end_us']
+    assert transfer['t_start_us'] == command['t_end_us']
+    assert transfer['t_end_us'] == des['makespan_us']
