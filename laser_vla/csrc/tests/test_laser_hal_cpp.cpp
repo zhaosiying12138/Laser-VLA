@@ -6230,6 +6230,79 @@ void test_cuda_broadcast_column() {
   cudaFree(in); cudaFree(out);
 }
 
+void test_cuda_chunk_workspace_reuse() {
+  // The full batch requires more than 64 MiB. Test unequal Q/K and V heads,
+  // non-aligned sequence lengths, both gate types and non-null state tensors.
+  constexpr int B = 7, S = 355, Hk = 4, Hv = 12, D = 128;
+  constexpr size_t qStride = S * Hk * D, vStride = S * Hv * D;
+  constexpr size_t gateStride = S * Hv, stateStride = Hv * D * D;
+  auto alloc = [](size_t bytes) {
+    void* ptr = nullptr;
+    EXPECT_EQ(cudaMalloc(&ptr, bytes), cudaSuccess);
+    return ptr;
+  };
+  auto data = [&](size_t count, int seed) {
+    std::vector<uint16_t> host(count);
+    for (size_t i = 0; i < count; ++i) {
+      host[i] = f32_to_bf16((static_cast<int>((seed * i + i / 157) % 251) - 125) / 512.f);
+    }
+    auto* p = static_cast<uint16_t*>(alloc(count * 2));
+    EXPECT_EQ(cudaMemcpy(p, host.data(), count * 2, cudaMemcpyHostToDevice), cudaSuccess);
+    return p;
+  };
+  auto* q = data(B * qStride, 11);
+  auto* k = data(B * qStride, 73);
+  auto* v = data(B * vStride, 67);
+  auto* o = static_cast<uint16_t*>(alloc(B * vStride * 2));
+  auto* h0 = static_cast<float*>(alloc(B * stateStride * 4));
+  auto* ht = static_cast<float*>(alloc(B * stateStride * 4));
+  std::vector<float> state(B * stateStride);
+  for (size_t i = 0; i < state.size(); ++i) state[i] = ((i * 13) % 17) / 128.f;
+  EXPECT_EQ(cudaMemcpy(h0, state.data(), state.size() * 4, cudaMemcpyHostToDevice), cudaSuccess);
+  for (int bf : {0, 1}) {
+    auto gates = [&](int seed) {
+      std::vector<float> values(B * gateStride);
+      std::vector<uint16_t> packed(B * gateStride);
+      for (size_t i = 0; i < values.size(); ++i) {
+        values[i] = -static_cast<float>((seed * i) % 53) / 512.f;
+        packed[i] = f32_to_bf16(values[i]);
+      }
+      const size_t size = values.size() * (bf ? 2 : 4);
+      auto* ptr = static_cast<uint8_t*>(alloc(size));
+      const void* host = bf ? static_cast<void*>(packed.data()) : static_cast<void*>(values.data());
+      EXPECT_EQ(cudaMemcpy(ptr, host, size, cudaMemcpyHostToDevice), cudaSuccess);
+      return ptr;
+    };
+    auto* g = gates(19);
+    auto* beta = gates(31);
+    auto run = [&](int first, int count, int pdl) {
+      const size_t off = first * gateStride * (bf ? 2 : 4);
+      EXPECT_EQ(laser_curated_gdn_chunk32_sm120(
+          q + first * qStride, k + first * qStride, v + first * vStride,
+          g + off, beta + off, h0 + first * stateStride, o + first * vStride,
+          ht + first * stateStride, count, S, Hk, Hv, D, D, 0.f, 1, 1, 1, 1,
+          bf, pdl, nullptr), 0);
+    };
+    for (int i = 0; i < B; ++i) run(i, 1, 0);
+    std::vector<uint16_t> ref(B * vStride), got(ref.size());
+    std::vector<float> refState(B * stateStride);
+    EXPECT_EQ(cudaMemcpy(ref.data(), o, ref.size() * 2, cudaMemcpyDeviceToHost), cudaSuccess);
+    EXPECT_EQ(cudaMemcpy(refState.data(), ht, state.size() * 4, cudaMemcpyDeviceToHost), cudaSuccess);
+    for (int pdl : {0, 1}) {
+      EXPECT_EQ(cudaMemset(o, 0xff, got.size() * 2), cudaSuccess);
+      EXPECT_EQ(cudaMemset(ht, 0xff, state.size() * 4), cudaSuccess);
+      run(0, B, pdl);
+      EXPECT_EQ(cudaMemcpy(got.data(), o, got.size() * 2, cudaMemcpyDeviceToHost), cudaSuccess);
+      EXPECT_EQ(cudaMemcpy(state.data(), ht, state.size() * 4, cudaMemcpyDeviceToHost), cudaSuccess);
+      EXPECT_TRUE(ref == got);
+      EXPECT_TRUE(std::memcmp(refState.data(), state.data(), state.size() * 4) == 0);
+      EXPECT_TRUE(std::all_of(state.begin(), state.end(), [](float f) { return std::isfinite(f); }));
+    }
+    cudaFree(g); cudaFree(beta);
+  }
+  cudaFree(q); cudaFree(k); cudaFree(v); cudaFree(o); cudaFree(h0); cudaFree(ht);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -6255,6 +6328,7 @@ int main(int argc, char** argv) {
       return 1;
     }
     test_cuda_broadcast_column();
+    test_cuda_chunk_workspace_reuse();
     test_cuda_mirrored_ring_buffer();
     test_cuda_zero_copy_channel();
     test_cuda_static_arenas_and_hal_runtime();

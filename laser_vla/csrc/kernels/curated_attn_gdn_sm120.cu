@@ -3038,7 +3038,7 @@ __global__ void __launch_bounds__(256, 2) gdn_c32_out_kernel(
 }
 
 // Recurrent fallback for S == 1 decode or D_k / D_v != 128
-__global__ void __launch_bounds__(128) gdn_recurrent_fallback_kernel(
+__global__ void __launch_bounds__(256) gdn_recurrent_fallback_kernel(
     const __nv_bfloat16* __restrict__ q,
     const __nv_bfloat16* __restrict__ k,
     const __nv_bfloat16* __restrict__ v,
@@ -3876,60 +3876,75 @@ int laser_curated_gdn_chunk32_sm120(
     int enable_pdl,
     void* stream) {
   using namespace laser_hal::curated_attn_gdn;
-  if (!q_bf16 || !k_bf16 || !v_bf16 || !o_bf16 || batch < 1 || seq_len < 1 || h_k < 1 || h_v < 1 || (h_v % h_k) != 0) {
+  if (!q_bf16 || !k_bf16 || !v_bf16 || !o_bf16 || batch < 1 ||
+      seq_len < 1 || h_k < 1 || h_v < 1 || h_v > 65535 || h_v % h_k ||
+      d_k < 1 || d_k > 256 || d_v < 1 || d_v > 256) {
+    // The recurrent implementation keeps Dk entries in each thread and
+    // assigns one thread per value column. Its grid.y is the value head.
     return static_cast<int>(cudaErrorInvalidValue);
   }
   cudaStream_t st = static_cast<cudaStream_t>(stream);
   const float s_val = (scale > 0.0f) ? scale : (1.0f / sqrtf(static_cast<float>(d_k)));
 
-  if (seq_len > 1 && d_k == 128 && d_v == 128 && ensure_ws_ready(st)) {
-    const int NT = (seq_len + kGdnBt - 1) / kGdnBt;
-    const int Tp = NT * kGdnBt;
+  if (seq_len > 1 && d_k == kGdnD && d_v == kGdnD && ensure_ws_ready(st)) {
+    const int NT = 1 + (seq_len - 1) / kGdnBt;
+    const size_t padded = static_cast<size_t>(NT) * kGdnBt;
+    // The chunk algorithm is separable along B. Budget each sequence in
+    // the fixed arena, leaving Q/K/V and the optional gate/state tensors in
+    // their original, *unpadded* external layouts. A final partial batch
+    // uses the same arena offsets and no additional capture-time storage.
     auto align256 = [](size_t x) -> size_t { return (x + 255ULL) & ~255ULL; };
-    const size_t seq_tensor_bytes = static_cast<size_t>(batch) * h_v * Tp * kGdnD * sizeof(__nv_bfloat16);
-    const size_t g_bytes = static_cast<size_t>(batch) * h_v * Tp * sizeof(float);
-    const size_t h_chunks_bytes = static_cast<size_t>(batch) * h_v * NT * kGdnD * kGdnD * sizeof(__nv_bfloat16);
-
-    const size_t off_q = 0;
-    const size_t off_k = align256(off_q + seq_tensor_bytes);
-    const size_t off_w = align256(off_k + seq_tensor_bytes);
-    const size_t off_u = align256(off_w + seq_tensor_bytes);
-    const size_t off_vn = align256(off_u + seq_tensor_bytes);
-    const size_t off_gc = align256(off_vn + seq_tensor_bytes);
-    const size_t off_hc = align256(off_gc + g_bytes);
-    const size_t total = align256(off_hc + h_chunks_bytes);
-
-    if (total <= kGdnScratchBytes) {
+    const size_t seq_bytes = padded * h_v * kGdnD * sizeof(__nv_bfloat16);
+    const size_t gate_bytes = align256(padded * h_v * sizeof(float));
+    const size_t chunk_bytes = static_cast<size_t>(NT) * h_v * kGdnD * kGdnD * sizeof(__nv_bfloat16);
+    const size_t bytes_per_batch = 5 * seq_bytes + gate_bytes + chunk_bytes;
+    const int capacity = std::min(batch, static_cast<int>(kGdnScratchBytes / bytes_per_batch));
+    if (capacity > 0) {
+      const int Tp = static_cast<int>(padded);
       auto* base = static_cast<uint8_t*>(ws_state().gdn_ws);
-      auto* q_n = reinterpret_cast<__nv_bfloat16*>(base + off_q);
-      auto* k_n = reinterpret_cast<__nv_bfloat16*>(base + off_k);
-      auto* w_b = reinterpret_cast<__nv_bfloat16*>(base + off_w);
-      auto* u_b = reinterpret_cast<__nv_bfloat16*>(base + off_u);
-      auto* vn_b = reinterpret_cast<__nv_bfloat16*>(base + off_vn);
-      auto* gc_f = reinterpret_cast<float*>(base + off_gc);
-      auto* hc_b = reinterpret_cast<__nv_bfloat16*>(base + off_hc);
-
-      cudaError_t err = laser_hal::launch_with_pdl(
-          gdn_c32_prep_kernel, dim3(NT, batch, h_v), dim3(128), 0, st, enable_pdl,
-          static_cast<const __nv_bfloat16*>(q_bf16),
-          static_cast<const __nv_bfloat16*>(k_bf16),
-          static_cast<const __nv_bfloat16*>(v_bf16),
-          g_ptr, beta_ptr, q_n, k_n, w_b, u_b, gc_f,
-          batch, seq_len, Tp, NT, h_k, h_v, s_val,
-          use_qk_l2norm, use_g, use_beta_sigmoid, g_is_bf16);
-      if (err != cudaSuccess) return static_cast<int>(err);
-
-      err = laser_hal::launch_with_pdl(
-          gdn_c32_state_kernel, dim3(batch, h_v, 8), dim3(128), 0, st, 1,
-          k_n, w_b, u_b, gc_f, static_cast<const float*>(h0_fp32),
-          hc_b, vn_b, static_cast<float*>(ht_fp32),
-          batch, seq_len, Tp, NT, h_v, store_final_state);
-      if (err != cudaSuccess) return static_cast<int>(err);
-
-      return static_cast<int>(laser_hal::launch_with_pdl(
-          gdn_c32_out_kernel, dim3(NT, batch, h_v), dim3(256), 0, st, 1,
-          q_n, k_n, hc_b, vn_b, gc_f, static_cast<__nv_bfloat16*>(o_bf16),
-          batch, seq_len, Tp, NT, h_v));
+      const size_t plane = capacity * seq_bytes;
+      auto* q_n = reinterpret_cast<__nv_bfloat16*>(base);
+      auto* k_n = reinterpret_cast<__nv_bfloat16*>(base + plane);
+      auto* w_b = reinterpret_cast<__nv_bfloat16*>(base + 2 * plane);
+      auto* u_b = reinterpret_cast<__nv_bfloat16*>(base + 3 * plane);
+      auto* vn_b = reinterpret_cast<__nv_bfloat16*>(base + 4 * plane);
+      auto* gc_f = reinterpret_cast<float*>(base + 5 * plane);
+      auto* hc_b = reinterpret_cast<__nv_bfloat16*>(base + 5 * plane + capacity * gate_bytes);
+      for (int first = 0; first < batch;) {
+        const int count = std::min(capacity, batch - first);
+        const size_t rows = static_cast<size_t>(first) * seq_len;
+        const size_t qk = rows * h_k * d_k, vo = rows * h_v * d_v;
+        const size_t state = static_cast<size_t>(first) * h_v * d_k * d_v;
+        const size_t gate = rows * h_v * (g_is_bf16 ? sizeof(__nv_bfloat16) : sizeof(float));
+        auto advanceGate = [gate](const void* ptr) -> const void* {
+          return ptr ? static_cast<const uint8_t*>(ptr) + gate : nullptr;
+        };
+        // All three stages use the same stream and wait on their predecessor
+        // before touching the workspace, including between successive tiles.
+        cudaError_t err = laser_hal::launch_with_pdl(
+            gdn_c32_prep_kernel, dim3(NT, count, h_v), dim3(128), 0, st, enable_pdl,
+            static_cast<const __nv_bfloat16*>(q_bf16) + qk,
+            static_cast<const __nv_bfloat16*>(k_bf16) + qk,
+            static_cast<const __nv_bfloat16*>(v_bf16) + vo,
+            advanceGate(g_ptr), advanceGate(beta_ptr), q_n, k_n, w_b, u_b, gc_f,
+            count, seq_len, Tp, NT, h_k, h_v, s_val,
+            use_qk_l2norm, use_g, use_beta_sigmoid, g_is_bf16);
+        if (err != cudaSuccess) return static_cast<int>(err);
+        err = laser_hal::launch_with_pdl(
+            gdn_c32_state_kernel, dim3(count, h_v, 8), dim3(128), 0, st, enable_pdl,
+            k_n, w_b, u_b, gc_f,
+            h0_fp32 ? static_cast<const float*>(h0_fp32) + state : nullptr,
+            hc_b, vn_b, ht_fp32 ? static_cast<float*>(ht_fp32) + state : nullptr,
+            count, seq_len, Tp, NT, h_v, store_final_state);
+        if (err != cudaSuccess) return static_cast<int>(err);
+        err = laser_hal::launch_with_pdl(
+            gdn_c32_out_kernel, dim3(NT, count, h_v), dim3(256), 0, st, enable_pdl,
+            q_n, k_n, hc_b, vn_b, gc_f, static_cast<__nv_bfloat16*>(o_bf16) + vo,
+            count, seq_len, Tp, NT, h_v);
+        if (err != cudaSuccess) return static_cast<int>(err);
+        first += count;
+      }
+      return static_cast<int>(cudaSuccess);
     }
   }
 
