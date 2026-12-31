@@ -91,6 +91,16 @@ def _cpu_sample() -> tuple[int, int]:
     return sum(ticks), ticks[3] + ticks[4]
 
 
+def _peer_idle(ack: dict[str, Any]) -> bool:
+    state = ack.get('state', 'IDLE')
+    if state == 'YIELDED':
+        # A waiting guard wakes every three seconds. Let it observe the lease
+        # removal first, even when another measurement is ready immediately.
+        pid = ack.get('pid')
+        return isinstance(pid, int) and pid > 0 and not Path('/proc', str(pid)).exists()
+    return state == 'IDLE'
+
+
 def probe(*, build: bool = False, coord_dir: Path = COORD_DIR) -> dict[str, Any]:
     reasons = []
     start = _cpu_sample()
@@ -103,7 +113,7 @@ def probe(*, build: bool = False, coord_dir: Path = COORD_DIR) -> dict[str, Any]
         reasons.append('external compiler')
     if available < 16:
         reasons.append(f'available RAM {available:.2f} GiB')
-    if ack and ack.get('state') not in ('YIELDED', 'IDLE'):
+    if not _peer_idle(ack):
         reasons.append(f'zcode {ack.get("state")}')
     state = dict(timestamp=time.time(), free=free, available_gib=available,
                  compilers=active, zcode_ack=ack, reasons=reasons)
@@ -178,7 +188,7 @@ def _lease(reason: str, *, build: bool, coord_dir: Path, deadline: float) -> Ite
                 old = _read(lease)
                 ack = _read(coord_dir / 'zcode_ack.json')
                 if (old.get('expires_at', 0) <= time.time()
-                        and ack.get('state', 'IDLE') in ('IDLE', 'YIELDED')):
+                        and _peer_idle(ack)):
                     break
             except BlockingIOError:
                 pass
@@ -226,26 +236,30 @@ def resource_window(reason: str, *, build: bool = False, max_wait_s: float = 360
                     coord_dir: Path = COORD_DIR) -> Iterator[dict[str, Any]]:
     """Require actual idle conditions. Timing variance alone never rejects a run."""
     deadline = time.monotonic() + max_wait_s
-    with _lease(reason, build=build, coord_dir=coord_dir, deadline=deadline):
-        while True:
-            before = probe(build=build, coord_dir=coord_dir)
-            if before['is_idle']:
-                break
-            if time.monotonic() >= deadline:
-                raise TimeoutError(f'{reason} preflight failed: {before}')
-            time.sleep(1)
-        evidence = dict(verified=False, pre=before)
-        yield evidence
-        if not build:
-            after = probe(coord_dir=coord_dir)
-            # NVML reports rolling utilization from the just-finished job.
-            # Only that sensor is allowed to settle, once. Other contention
-            # invalidates the run, independent of its observed latency.
-            if after['reasons'] == ['GPU utilization']:
-                evidence['rolling_sample'] = after
-                time.sleep(1.25)
-                after = probe(coord_dir=coord_dir)
-            evidence['post'] = after
-            if not after['is_idle']:
-                raise RuntimeError(f'{reason} postflight failed: {after}')
-        evidence['verified'] = True
+    while True:
+        # Wait for unrelated load to settle outside *both* locks. A queued
+        # build must be free to proceed while the display GPU is occupied.
+        before = probe(build=build, coord_dir=coord_dir)
+        if before['is_idle']:
+            with _lease(reason, build=build, coord_dir=coord_dir, deadline=deadline):
+                # The first observation can go stale while waiting for a peer.
+                before = probe(build=build, coord_dir=coord_dir)
+                if before['is_idle']:
+                    evidence = dict(verified=False, pre=before)
+                    yield evidence
+                    if not build:
+                        after = probe(coord_dir=coord_dir)
+                        # Only the rolling sample of our own GPU use can settle.
+                        # Never reject a run because of its measured latency.
+                        if after['reasons'] == ['GPU utilization']:
+                            evidence['rolling_sample'] = after
+                            time.sleep(1.25)
+                            after = probe(coord_dir=coord_dir)
+                        evidence['post'] = after
+                        if not after['is_idle']:
+                            raise RuntimeError(f'{reason} postflight failed: {after}')
+                    evidence['verified'] = True
+                    return
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f'{reason} preflight failed: {before}')
+        time.sleep(1)

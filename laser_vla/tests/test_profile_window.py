@@ -43,3 +43,26 @@ def test_atomic_json_rejects_nonfinite_values(tmp_path):
     with pytest.raises(ValueError):
         write_json(path, {'v': float('nan')})
     assert json.loads(path.read_text()) == {'v': 1}
+
+
+def test_waiting_peer_gets_next_window(tmp_path):
+    write_json(tmp_path / 'zcode_ack.json', {'state': 'YIELDED', 'pid': os.getpid()})
+    with pytest.raises(TimeoutError):
+        with _lease('compile', build=True, coord_dir=tmp_path, deadline=time.monotonic()):
+            pytest.fail('raced the guard waiting for lease removal')
+    assert not (tmp_path / 'laser_lease.json').exists()
+
+
+def test_waiting_for_idle_does_not_hold_resources(tmp_path, monkeypatch):
+    import profile_window as window
+    path = tmp_path / 'laser_lease.json'
+    # Contention before acquisition and while queuing both release the lease.
+    observations = iter([False, True, False, True, True, True])
+    waits = []
+    monkeypatch.setattr(window, 'probe', lambda **kw: {'is_idle': next(observations), 'reasons': []})
+    monkeypatch.setattr(window.time, 'sleep', lambda seconds: waits.append(path.exists()))
+    with window.resource_window('probe', coord_dir=tmp_path) as evidence:
+        assert path.exists()
+        assert not evidence['verified']
+    assert not path.exists() and evidence['verified']
+    assert waits == [False, False]
