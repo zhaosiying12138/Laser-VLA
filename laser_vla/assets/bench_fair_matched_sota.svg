@@ -1,0 +1,223 @@
+<svg id="fig_bench_fair_matched" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1380 790" width="100%" height="auto" role="img">
+  <defs>
+    <style>
+      #fig_bench_fair_matched { font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif; }
+      #fig_bench_fair_matched .title { font-size: 20px; font-weight: 700; fill: #0F172A; }
+      #fig_bench_fair_matched .subtitle { font-size: 12.2px; fill: #475569; }
+      #fig_bench_fair_matched .panel-hdr { font-size: 13.8px; font-weight: 700; fill: #0F172A; }
+      #fig_bench_fair_matched .card-hdr { font-size: 12px; font-weight: 700; fill: #0F172A; }
+      #fig_bench_fair_matched .body { font-size: 11px; fill: #334155; }
+      #fig_bench_fair_matched .small { font-size: 10px; fill: #475569; }
+      #fig_bench_fair_matched .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Noto Sans Mono CJK SC", monospace; font-size: 10px; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1380" height="790" rx="12" fill="#FAFBFD" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="690" y="35" text-anchor="middle" class="title">图 1：同精度同原语 1:1 公平对比（Tier-1 Fair · PDL=OFF vs Stock IREE / ApxInf / xinfer / FlashRT）</text>
+  <text x="690" y="57" text-anchor="middle" class="subtitle">严格在本地 NVIDIA GeForce RTX 5090 Laptop GPU (82 SM) 执行同精度 + PDL=OFF 1:1 对比（gr00t/pi-0.5 含通用引擎 ApxInf 与专用参考 FlashRT；wall-oss-0.5 仅 BF16）</text>
+  <rect x="26" y="82" width="748" height="648" rx="10" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+  <text x="44" y="110" class="panel-hdr" style="fill: #2563EB;">A. 本地实测 B=1 严格 1:1 公平对比（82 SM · 同精度 · PDL=OFF）</text>
+  <rect x="46.0" y="125.0" width="11" height="11" rx="2" fill="#D97706"/>
+  <text x="63.0" y="134.0" class="small" fill="#0F172A">Stock IREE (BF16)</text>
+  <rect x="177.6" y="125.0" width="11" height="11" rx="2" fill="#0EA5E9"/>
+  <text x="194.6" y="134.0" class="small" fill="#0F172A">ApxInf (gr00t/pi-0.5)</text>
+  <rect x="332.4" y="125.0" width="11" height="11" rx="2" fill="#7C3AED"/>
+  <text x="349.4" y="134.0" class="small" fill="#0F172A">xinfer / FlashRT (同精度)</text>
+  <rect x="507.1" y="125.0" width="11" height="11" rx="2" fill="#2563EB"/>
+  <text x="524.1" y="134.0" class="small" fill="#0F172A">Laser-VLA Tier-1 Fair</text>
+  <line x1="216.0" y1="154" x2="216.0" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="216.0" y="702" text-anchor="middle" class="small mono">1</text>
+  <line x1="252.9" y1="154" x2="252.9" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="252.9" y="702" text-anchor="middle" class="small mono">2</text>
+  <line x1="301.7" y1="154" x2="301.7" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="301.7" y="702" text-anchor="middle" class="small mono">5</text>
+  <line x1="338.7" y1="154" x2="338.7" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="338.7" y="702" text-anchor="middle" class="small mono">10</text>
+  <line x1="375.6" y1="154" x2="375.6" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="375.6" y="702" text-anchor="middle" class="small mono">20</text>
+  <line x1="424.4" y1="154" x2="424.4" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="424.4" y="702" text-anchor="middle" class="small mono">50</text>
+  <line x1="461.3" y1="154" x2="461.3" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="461.3" y="702" text-anchor="middle" class="small mono">100</text>
+  <line x1="498.3" y1="154" x2="498.3" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="498.3" y="702" text-anchor="middle" class="small mono">200</text>
+  <line x1="547.1" y1="154" x2="547.1" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="547.1" y="702" text-anchor="middle" class="small mono">500</text>
+  <line x1="584.0" y1="154" x2="584.0" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="584.0" y="702" text-anchor="middle" class="small mono">1000</text>
+  <text x="400.0" y="720" text-anchor="middle" class="small">端到端推理延迟 P50 (ms，对数刻度，越短越快)</text>
+  <text x="42" y="175.0" font-size="11.5" font-weight="700" fill="#0F172A">wall-oss-0.5</text>
+  <rect x="174.0" y="161.0" width="42.9" height="16.5" rx="4" fill="#DCFCE7" stroke="#86EFAC" stroke-width="1"/>
+  <text x="195.4" y="172.4" text-anchor="middle" font-size="8.3" font-weight="700" fill="#166534">真实权重</text>
+  <rect x="224.9" y="161.0" width="171.5" height="16.5" rx="4" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
+  <text x="310.6" y="172.4" text-anchor="middle" font-size="8.2" font-weight="700" fill="#92400E">xinfer 仅支持 BF16 · 严格 BF16 1:1</text>
+  <text x="208" y="200.6" text-anchor="end" class="small">Stock IREE (BF16)</text>
+  <rect x="216" y="185.0" width="250.2" height="20.0" rx="3" fill="#D97706"/>
+  <text x="472.2" y="200.6" font-size="9.5" font-weight="500" fill="#475569">109.5 ms</text>
+  <text x="208" y="226.6" text-anchor="end" class="small">xinfer (BF16)</text>
+  <rect x="216" y="211.0" width="193.4" height="20.0" rx="3" fill="#7C3AED"/>
+  <text x="415.4" y="226.6" font-size="9.5" font-weight="500" fill="#475569">37.70 ms</text>
+  <text x="208" y="252.6" text-anchor="end" class="small">Laser Fair (BF16)</text>
+  <rect x="216" y="237.0" width="186.3" height="20.0" rx="3" fill="#2563EB"/>
+  <text x="408.3" y="252.6" font-size="9.5" font-weight="700" fill="#2563EB">33.03 ms (3.32× IREE | 1.14× xinfer)</text>
+  <line x1="40" y1="287.0" x2="760" y2="287.0" stroke="#E2E8F0" stroke-dasharray="4 4"/>
+  <text x="42" y="308.0" font-size="11.5" font-weight="700" fill="#0F172A">wall-oss-1.0-nano</text>
+  <rect x="174.0" y="294.0" width="76.7" height="16.5" rx="4" fill="#E0E7FF" stroke="#A5B4FC" stroke-width="1"/>
+  <text x="212.4" y="305.4" text-anchor="middle" font-size="8.3" font-weight="700" fill="#3730A3">精确架构模拟权重</text>
+  <text x="208" y="333.6" text-anchor="end" class="small">Stock IREE (BF16)</text>
+  <rect x="216" y="318.0" width="261.4" height="20.0" rx="3" fill="#D97706"/>
+  <text x="483.4" y="333.6" font-size="9.5" font-weight="500" fill="#475569">135.2 ms</text>
+  <text x="208" y="359.6" text-anchor="end" class="small">xinfer (NVFP4)</text>
+  <rect x="216" y="344.0" width="138.9" height="20.0" rx="3" fill="#7C3AED"/>
+  <text x="360.9" y="359.6" font-size="9.5" font-weight="500" fill="#475569">13.56 ms</text>
+  <text x="208" y="385.6" text-anchor="end" class="small">Laser Fair (NVFP4_MIXED)</text>
+  <rect x="216" y="370.0" width="134.1" height="20.0" rx="3" fill="#2563EB"/>
+  <text x="356.1" y="385.6" font-size="9.5" font-weight="700" fill="#2563EB">12.40 ms (1.09× xinfer)</text>
+  <line x1="40" y1="420.0" x2="760" y2="420.0" stroke="#E2E8F0" stroke-dasharray="4 4"/>
+  <text x="42" y="441.0" font-size="11.5" font-weight="700" fill="#0F172A">gr00t (N1.7)</text>
+  <rect x="174.0" y="427.0" width="91.4" height="16.5" rx="4" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
+  <text x="219.7" y="438.4" text-anchor="middle" font-size="8.3" font-weight="700" fill="#92400E">混合(真主干+模拟头)</text>
+  <text x="208" y="465.2" text-anchor="end" class="small">Stock IREE (BF16)</text>
+  <rect x="216" y="451.0" width="230.2" height="18.2" rx="3" fill="#D97706"/>
+  <text x="452.2" y="465.2" font-size="9.5" font-weight="500" fill="#475569">75.34 ms</text>
+  <text x="208" y="489.5" text-anchor="end" class="small">ApxInf (FP8_STATIC)</text>
+  <rect x="216" y="475.2" width="157.9" height="18.2" rx="3" fill="#0EA5E9"/>
+  <text x="379.9" y="489.5" font-size="9.5" font-weight="500" fill="#475569">19.39 ms</text>
+  <text x="208" y="513.7" text-anchor="end" class="small">FlashRT (FP8)</text>
+  <rect x="216" y="499.5" width="144.2" height="18.2" rx="3" fill="#7C3AED"/>
+  <text x="366.2" y="513.7" font-size="9.5" font-weight="500" fill="#475569">14.97 ms</text>
+  <text x="208" y="538.0" text-anchor="end" class="small">Laser Fair (MXFP8)</text>
+  <rect x="216" y="523.8" width="157.7" height="18.2" rx="3" fill="#2563EB"/>
+  <text x="379.7" y="538.0" font-size="9.5" font-weight="700" fill="#2563EB">19.30 ms (1.00× ApxInf | 0.78× FlashRT)</text>
+  <line x1="40" y1="553.0" x2="760" y2="553.0" stroke="#E2E8F0" stroke-dasharray="4 4"/>
+  <text x="42" y="574.0" font-size="11.5" font-weight="700" fill="#0F172A">pi-0.5</text>
+  <rect x="174.0" y="560.0" width="76.7" height="16.5" rx="4" fill="#E0E7FF" stroke="#A5B4FC" stroke-width="1"/>
+  <text x="212.4" y="571.4" text-anchor="middle" font-size="8.3" font-weight="700" fill="#3730A3">精确架构模拟权重</text>
+  <rect x="258.7" y="560.0" width="218.2" height="16.5" rx="4" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1"/>
+  <text x="367.8" y="571.4" text-anchor="middle" font-size="8.0" font-weight="700" fill="#0369A1">ApxInf 无 SM120 NVFP4 · 8-bit/BF16 胜出见右图</text>
+  <text x="208" y="599.6" text-anchor="end" class="small">Stock IREE (BF16)</text>
+  <rect x="216" y="584.0" width="276.2" height="20.0" rx="3" fill="#D97706"/>
+  <text x="498.2" y="599.6" font-size="9.5" font-weight="500" fill="#475569">178.6 ms</text>
+  <text x="208" y="625.6" text-anchor="end" class="small">FlashRT (NVFP4)</text>
+  <rect x="216" y="610.0" width="143.2" height="20.0" rx="3" fill="#7C3AED"/>
+  <text x="365.2" y="625.6" font-size="9.5" font-weight="500" fill="#475569">14.71 ms</text>
+  <text x="208" y="651.6" text-anchor="end" class="small">Laser Fair (NVFP4_MIXED)</text>
+  <rect x="216" y="636.0" width="177.5" height="20.0" rx="3" fill="#2563EB"/>
+  <text x="399.5" y="651.6" font-size="9.5" font-weight="700" fill="#2563EB">27.97 ms (0.53× FlashRT)</text>
+  <rect x="794" y="82" width="560" height="648" rx="10" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.5"/>
+  <text x="812" y="110" class="panel-hdr" style="fill: #7C3AED;">B. 分精度 1:1 配对对比（PDL=OFF · 禁止跨精度声称 Tier-1 胜出）</text>
+  <text x="812" y="130" class="small">仅展示存在同精度 PDL=OFF 基线的精度桶；wall-oss-0.5 严格仅保留 BF16 同精度对比</text>
+  <line x1="990.0" y1="154" x2="990.0" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="990.0" y="702" text-anchor="middle" class="small mono">1</text>
+  <line x1="1019.1" y1="154" x2="1019.1" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1019.1" y="702" text-anchor="middle" class="small mono">2</text>
+  <line x1="1057.6" y1="154" x2="1057.6" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1057.6" y="702" text-anchor="middle" class="small mono">5</text>
+  <line x1="1086.7" y1="154" x2="1086.7" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1086.7" y="702" text-anchor="middle" class="small mono">10</text>
+  <line x1="1115.8" y1="154" x2="1115.8" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1115.8" y="702" text-anchor="middle" class="small mono">20</text>
+  <line x1="1154.2" y1="154" x2="1154.2" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1154.2" y="702" text-anchor="middle" class="small mono">50</text>
+  <line x1="1183.3" y1="154" x2="1183.3" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1183.3" y="702" text-anchor="middle" class="small mono">100</text>
+  <line x1="1212.4" y1="154" x2="1212.4" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1212.4" y="702" text-anchor="middle" class="small mono">200</text>
+  <line x1="1250.9" y1="154" x2="1250.9" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1250.9" y="702" text-anchor="middle" class="small mono">500</text>
+  <line x1="1280.0" y1="154" x2="1280.0" y2="686" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1280.0" y="702" text-anchor="middle" class="small mono">1000</text>
+  <text x="1135.0" y="720" text-anchor="middle" class="small">P50 延迟 (ms，对数刻度，cos ≥ 0.995 门禁通过)</text>
+  <text x="812" y="170.0" class="card-hdr">wall-oss-0.5 · 对标 xinfer</text>
+  <text x="1336" y="170.0" text-anchor="end" class="small mono">cos=1.0000</text>
+  <text x="982" y="189.2" text-anchor="end" font-size="9.4" fill="#475569">Stock IREE (BF16)</text>
+  <rect x="990" y="175.0" width="197.1" height="17.8" rx="3" fill="#D97706"/>
+  <text x="1193.1" y="189.2" font-size="9.3" font-weight="500" fill="#D97706">109.5 ms</text>
+  <text x="982" y="210.2" text-anchor="end" font-size="9.4" fill="#475569">xinfer (BF16)</text>
+  <rect x="990" y="196.0" width="152.4" height="17.8" rx="3" fill="#7C3AED"/>
+  <text x="1148.4" y="210.2" font-size="9.3" font-weight="500" fill="#7C3AED">37.70 ms</text>
+  <text x="982" y="231.2" text-anchor="end" font-size="9.4" fill="#475569">Laser BF16 (PDL=OFF)</text>
+  <rect x="990" y="217.0" width="146.8" height="17.8" rx="3" fill="#64748B"/>
+  <text x="1142.8" y="231.2" font-size="9.3" font-weight="700" fill="#64748B">33.03 ms</text>
+  <rect x="812" y="240.0" width="524" height="18" rx="4" fill="#FEF3C7" stroke="#FCD34D"/>
+  <text x="1074.0" y="252.5" text-anchor="middle" font-size="9.0" font-weight="700" fill="#92400E">xinfer 仅支持 BF16；本模型严格执行 BF16 同精度 1:1 对比（低比特已省略）</text>
+  <line x1="808" y1="287.0" x2="1340" y2="287.0" stroke="#E2E8F0" stroke-dasharray="4 4"/>
+  <text x="812" y="303.0" class="card-hdr">wall-oss-1.0-nano · 对标 xinfer</text>
+  <text x="1336" y="303.0" text-anchor="end" class="small mono">cos=0.9953</text>
+  <text x="982" y="317.6" text-anchor="end" font-size="9.4" fill="#475569">Stock IREE (BF16)</text>
+  <rect x="990" y="308.0" width="206.0" height="11.9" rx="3" fill="#D97706"/>
+  <text x="1202.0" y="317.6" font-size="9.3" font-weight="500" fill="#D97706">135.2 ms</text>
+  <text x="982" y="332.7" text-anchor="end" font-size="9.4" fill="#475569">xinfer (BF16)</text>
+  <rect x="990" y="323.1" width="129.0" height="11.9" rx="3" fill="#7C3AED"/>
+  <text x="1125.0" y="332.7" font-size="9.3" font-weight="500" fill="#7C3AED">21.60 ms</text>
+  <text x="982" y="347.8" text-anchor="end" font-size="9.4" fill="#475569">Laser BF16 (PDL=OFF)</text>
+  <rect x="990" y="338.3" width="127.4" height="11.9" rx="3" fill="#64748B"/>
+  <text x="1123.4" y="347.8" font-size="9.3" font-weight="700" fill="#64748B">20.78 ms</text>
+  <text x="982" y="363.0" text-anchor="end" font-size="9.4" fill="#475569">xinfer (MXFP8)</text>
+  <rect x="990" y="353.4" width="113.2" height="11.9" rx="3" fill="#7C3AED"/>
+  <text x="1109.2" y="363.0" font-size="9.3" font-weight="500" fill="#7C3AED">14.84 ms</text>
+  <text x="982" y="378.1" text-anchor="end" font-size="9.4" fill="#475569">Laser MXFP8 (PDL=OFF)</text>
+  <rect x="990" y="368.6" width="108.1" height="11.9" rx="3" fill="#2563EB"/>
+  <text x="1104.1" y="378.1" font-size="9.3" font-weight="700" fill="#2563EB">13.13 ms</text>
+  <text x="982" y="393.3" text-anchor="end" font-size="9.4" fill="#475569">xinfer (NVFP4)</text>
+  <rect x="990" y="383.7" width="109.4" height="11.9" rx="3" fill="#7C3AED"/>
+  <text x="1105.4" y="393.3" font-size="9.3" font-weight="500" fill="#7C3AED">13.56 ms</text>
+  <text x="982" y="408.4" text-anchor="end" font-size="9.4" fill="#475569">Laser NVFP4_MIXED (PDL=OFF)</text>
+  <rect x="990" y="398.9" width="105.7" height="11.9" rx="3" fill="#0D9488"/>
+  <text x="1101.7" y="408.4" font-size="9.3" font-weight="700" fill="#0D9488">12.40 ms</text>
+  <line x1="808" y1="420.0" x2="1340" y2="420.0" stroke="#E2E8F0" stroke-dasharray="4 4"/>
+  <text x="812" y="436.0" class="card-hdr">gr00t (N1.7) · 对标 ApxInf+FlashRT</text>
+  <text x="1336" y="436.0" text-anchor="end" class="small mono">cos=0.9951</text>
+  <text x="982" y="449.0" text-anchor="end" font-size="9.4" fill="#475569">Stock IREE (BF16)</text>
+  <rect x="990" y="441.0" width="181.4" height="10.1" rx="3" fill="#D97706"/>
+  <text x="1177.4" y="449.0" font-size="9.3" font-weight="500" fill="#D97706">75.34 ms</text>
+  <text x="982" y="462.3" text-anchor="end" font-size="9.4" fill="#475569">ApxInf (BF16)</text>
+  <rect x="990" y="454.2" width="138.5" height="10.1" rx="3" fill="#0EA5E9"/>
+  <text x="1134.5" y="462.3" font-size="9.3" font-weight="500" fill="#0EA5E9">27.09 ms</text>
+  <text x="982" y="475.5" text-anchor="end" font-size="9.4" fill="#475569">Laser BF16 (PDL=OFF)</text>
+  <rect x="990" y="467.5" width="129.9" height="10.1" rx="3" fill="#64748B"/>
+  <text x="1125.9" y="475.5" font-size="9.3" font-weight="700" fill="#64748B">22.09 ms</text>
+  <text x="982" y="488.8" text-anchor="end" font-size="9.4" fill="#475569">ApxInf (FP8_STATIC)</text>
+  <rect x="990" y="480.8" width="124.5" height="10.1" rx="3" fill="#0EA5E9"/>
+  <text x="1120.5" y="488.8" font-size="9.3" font-weight="500" fill="#0EA5E9">19.39 ms</text>
+  <text x="982" y="502.0" text-anchor="end" font-size="9.4" fill="#475569">FlashRT (FP8)</text>
+  <rect x="990" y="494.0" width="113.6" height="10.1" rx="3" fill="#7C3AED"/>
+  <text x="1109.6" y="502.0" font-size="9.3" font-weight="500" fill="#7C3AED">14.97 ms</text>
+  <text x="982" y="515.3" text-anchor="end" font-size="9.4" fill="#475569">Laser MXFP8 (PDL=OFF)</text>
+  <rect x="990" y="507.2" width="124.3" height="10.1" rx="3" fill="#2563EB"/>
+  <text x="1120.3" y="515.3" font-size="9.3" font-weight="700" fill="#2563EB">19.30 ms</text>
+  <text x="982" y="528.5" text-anchor="end" font-size="9.4" fill="#475569">FlashRT (NVFP4+FP8)</text>
+  <rect x="990" y="520.5" width="98.5" height="10.1" rx="3" fill="#7C3AED"/>
+  <text x="1094.5" y="528.5" font-size="9.3" font-weight="500" fill="#7C3AED">10.45 ms</text>
+  <text x="982" y="541.8" text-anchor="end" font-size="9.4" fill="#475569">Laser NVFP4_MIXED (PDL=OFF)</text>
+  <rect x="990" y="533.8" width="124.3" height="10.1" rx="3" fill="#0D9488"/>
+  <text x="1120.3" y="541.8" font-size="9.3" font-weight="700" fill="#0D9488">19.31 ms</text>
+  <line x1="808" y1="553.0" x2="1340" y2="553.0" stroke="#E2E8F0" stroke-dasharray="4 4"/>
+  <text x="812" y="569.0" class="card-hdr">pi-0.5 · 对标 ApxInf+FlashRT</text>
+  <text x="1336" y="569.0" text-anchor="end" class="small mono">cos=0.9966</text>
+  <text x="982" y="582.0" text-anchor="end" font-size="9.4" fill="#475569">Stock IREE (BF16)</text>
+  <rect x="990" y="574.0" width="217.7" height="10.1" rx="3" fill="#D97706"/>
+  <text x="1213.7" y="582.0" font-size="9.3" font-weight="500" fill="#D97706">178.6 ms</text>
+  <text x="982" y="595.3" text-anchor="end" font-size="9.4" fill="#475569">ApxInf (BF16)</text>
+  <rect x="990" y="587.2" width="163.6" height="10.1" rx="3" fill="#0EA5E9"/>
+  <text x="1159.6" y="595.3" font-size="9.3" font-weight="500" fill="#0EA5E9">49.28 ms</text>
+  <text x="982" y="608.5" text-anchor="end" font-size="9.4" fill="#475569">Laser BF16 (PDL=OFF)</text>
+  <rect x="990" y="600.5" width="163.2" height="10.1" rx="3" fill="#64748B"/>
+  <text x="1159.2" y="608.5" font-size="9.3" font-weight="700" fill="#64748B">48.76 ms</text>
+  <text x="982" y="621.8" text-anchor="end" font-size="9.4" fill="#475569">ApxInf (INT8_DYNAMIC)</text>
+  <rect x="990" y="613.8" width="149.1" height="10.1" rx="3" fill="#0EA5E9"/>
+  <text x="1145.1" y="621.8" font-size="9.3" font-weight="500" fill="#0EA5E9">34.85 ms</text>
+  <text x="982" y="635.0" text-anchor="end" font-size="9.4" fill="#475569">FlashRT (FP8)</text>
+  <rect x="990" y="627.0" width="129.1" height="10.1" rx="3" fill="#7C3AED"/>
+  <text x="1125.1" y="635.0" font-size="9.3" font-weight="500" fill="#7C3AED">21.67 ms</text>
+  <text x="982" y="648.3" text-anchor="end" font-size="9.4" fill="#475569">Laser MXFP8 (PDL=OFF)</text>
+  <rect x="990" y="640.2" width="144.3" height="10.1" rx="3" fill="#2563EB"/>
+  <text x="1140.3" y="648.3" font-size="9.3" font-weight="700" fill="#2563EB">31.07 ms</text>
+  <text x="982" y="661.5" text-anchor="end" font-size="9.4" fill="#475569">FlashRT (NVFP4)</text>
+  <rect x="990" y="653.5" width="112.9" height="10.1" rx="3" fill="#7C3AED"/>
+  <text x="1108.9" y="661.5" font-size="9.3" font-weight="500" fill="#7C3AED">14.71 ms</text>
+  <text x="982" y="674.8" text-anchor="end" font-size="9.4" fill="#475569">Laser NVFP4_MIXED (PDL=OFF)</text>
+  <rect x="990" y="666.8" width="139.8" height="10.1" rx="3" fill="#0D9488"/>
+  <text x="1135.8" y="674.8" font-size="9.3" font-weight="700" fill="#0D9488">27.97 ms</text>
+  <rect x="26" y="740" width="1328" height="36" rx="6" fill="#F1F5F9" stroke="#CBD5E1"/>
+  <text x="690" y="762" text-anchor="middle" class="small">公平性口径：wall-oss 严格同精度对比 Stock IREE 与 xinfer（wall-oss-0.5 仅 BF16）；gr00t / pi-0.5 严格同精度同时对比 Stock IREE、通用引擎 ApxInf（必胜目标）与手写专用引擎 FlashRT（旁路参考）。</text>
+</svg>

@@ -1,0 +1,214 @@
+<svg id="fig_vla_nano_compute_graph" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 680" width="100%" height="auto">
+  <defs>
+    <style>
+      #fig_vla_nano_compute_graph {
+        font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      #fig_vla_nano_compute_graph .title { font-size: 19px; font-weight: 700; fill: #0f172a; }
+      #fig_vla_nano_compute_graph .subtitle { font-size: 12.5px; fill: #475569; }
+      #fig_vla_nano_compute_graph .col-hdr { font-size: 13.5px; font-weight: 700; }
+      #fig_vla_nano_compute_graph .card-hdr { font-size: 12px; font-weight: 700; }
+      #fig_vla_nano_compute_graph .body { font-size: 10.5px; fill: #334155; }
+      #fig_vla_nano_compute_graph .small { font-size: 9.8px; fill: #475569; }
+      #fig_vla_nano_compute_graph .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Noto Sans Mono CJK SC", monospace;
+      }
+    </style>
+    <marker id="nano_arr_blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="nano_arr_teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
+    </marker>
+    <marker id="nano_arr_violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="nano_arr_slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="nano_arr_amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1240" height="680" rx="12" fill="#f8fafc"/>
+  <text x="620" y="34" text-anchor="middle" class="title">wall-oss-1.0-nano 端到端计算图：纯 PyTorch → VlaPipelineSpec / MLIR → ExecutionPlan</text>
+  <text x="620" y="56" text-anchor="middle" class="subtitle">从零运行时硬编码的原生 PyTorch 模块出发，经零显存符号捕获、LICM-VLA 切分与 Pareto 代价模型求解，自动降级为 SM120 四通道异步执行计划</text>
+
+  <!-- ==================== COLUMN 1: PURE PYTORCH MODULE ==================== -->
+  <rect x="20" y="74" width="386" height="564" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="213" y="98" text-anchor="middle" class="col-hdr" fill="#1e3a8a">1. 纯 PyTorch 原生模型（WallOss10NanoModule）</text>
+
+  <!-- Inputs Bar -->
+  <rect x="34" y="110" width="358" height="44" rx="6" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.2"/>
+  <text x="213" y="128" text-anchor="middle" class="card-hdr" fill="#1e40af">输入张量（零运行时特化假设）</text>
+  <text x="213" y="145" text-anchor="middle" class="small mono">pixel[B×C,3,224,224] | ids[B,L] | noise[B,16,26]</text>
+
+  <line x1="213" y1="154" x2="213" y2="168" stroke="#2563eb" stroke-width="1.6" marker-end="url(#nano_arr_blue)"/>
+
+  <!-- Vision Encoder Block -->
+  <rect x="34" y="172" width="358" height="114" rx="7" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.4"/>
+  <text x="48" y="192" class="card-hdr" fill="#0369a1">视觉编码阶段（EncoderStage: qwen35_vit）</text>
+  <text x="48" y="211" class="body mono">patch_embed: Conv2d(3→768, k=14, s=14)</text>
+  <text x="48" y="228" class="body">• 12× _SegmentedViTBlock：RMSNorm + 2D RoPE +</text>
+  <text x="58" y="244" class="body">  分段/全局 SDPA (12H×64) + GELU MLP(2048)</text>
+  <text x="48" y="262" class="body">• 2×2 SpatialMerge + merger_proj (3072 → 1024)</text>
+  <text x="48" y="278" class="small mono" fill="#0369a1">输出视觉前缀：[B, N_vis, 1024] 与文本词嵌入拼接</text>
+
+  <line x1="213" y1="286" x2="213" y2="300" stroke="#0d9488" stroke-width="1.6" marker-end="url(#nano_arr_teal)"/>
+
+  <!-- Hybrid Backbone Block -->
+  <rect x="34" y="304" width="358" height="156" rx="7" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.4"/>
+  <text x="48" y="324" class="card-hdr" fill="#0f766e">混合骨干网络（Backbone 24L, h=1024, SwiGLU 3072）</text>
+
+  <rect x="46" y="334" width="334" height="54" rx="5" fill="#ffffff" stroke="#5eead4" stroke-width="1"/>
+  <text x="56" y="352" class="body" font-weight="700" fill="#0f766e">18× _GatedDeltaNetBlock（线性递归层, i%4 != 3）</text>
+  <text x="56" y="368" class="small">L2-Norm Q/K + 衰减门 g + 更新门 β → 状态矩阵 S_t</text>
+  <text x="56" y="382" class="small mono">S_t 形状: [B, 8, 64, 64] (跨步长持久更新)</text>
+
+  <rect x="46" y="396" width="334" height="54" rx="5" fill="#ffffff" stroke="#2dd4bf" stroke-width="1"/>
+  <text x="56" y="414" class="body" font-weight="700" fill="#0f766e">6× _Qwen35GatedFullAttnBlock（全注意力层, 每4层1层）</text>
+  <text x="56" y="430" class="small">8Q/2KV×128 + QK-Norm + Partial RoPE(64) + Sigmoid 门</text>
+  <text x="56" y="444" class="small mono">导出前缀缓存 KV_prefix: [B, 2, S, 128] × 6 层</text>
+
+  <line x1="213" y1="460" x2="213" y2="474" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#nano_arr_violet)"/>
+
+  <!-- Action Expert Block -->
+  <rect x="34" y="478" width="358" height="114" rx="7" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.4"/>
+  <text x="48" y="498" class="card-hdr" fill="#5b21b6">动作专家循环（IterativeSolverLoop: K=5 步 Euler）</text>
+  <text x="48" y="517" class="body">• time_mlp(sin/cos(t_k)) → 条件向量 t_cond (h=512)</text>
+  <text x="48" y="534" class="body">• 6× _AdaRMSActionBlock（自动跳过 18 个 DeltaNet 层）</text>
+  <text x="58" y="550" class="small">仅联结 FullAttn 的 KV_prefix 进行 GQA (8Q/2KV)</text>
+  <text x="48" y="568" class="body mono">• x_{k+1} = x_k + Δt · action_out(action_norm(h))</text>
+  <text x="48" y="584" class="small" fill="#5b21b6">输出动作轨迹：[B, H=16, D=26]</text>
+
+  <!-- Col 1 Footer Tag -->
+  <rect x="34" y="600" width="358" height="28" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="213" y="618" text-anchor="middle" class="small" font-weight="600">与标准 PyTorch 代码完全一致 · 零手写 Layout/Stream 黑魔法</text>
+
+  <!-- Arrow Col 1 -> Col 2 -->
+  <line x1="406" y1="356" x2="438" y2="356" stroke="#2563eb" stroke-width="2.2" marker-end="url(#nano_arr_blue)"/>
+  <text x="422" y="344" text-anchor="middle" class="small" font-weight="700" fill="#1e40af">IR</text>
+
+  <!-- ==================== COLUMN 2: CAPTURE + LICM-VLA + STATE ==================== -->
+  <rect x="442" y="74" width="356" height="564" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="620" y="98" text-anchor="middle" class="col-hdr" fill="#3730a3">2. 零显存捕获与 MLIR 中端优化</text>
+
+  <!-- Box 1: Zero-VRAM Capture -->
+  <rect x="456" y="110" width="328" height="86" rx="7" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.4"/>
+  <text x="470" y="130" class="card-hdr" fill="#312e81">Meta + FakeTensor + TrackedScalar (0 B 显存)</text>
+  <text x="470" y="149" class="body">• 符号形状分桶 [L_min, L_max]（零重捕获停顿）</text>
+  <text x="470" y="166" class="body">• ASTTaintScanner 完备性校验 + GuardedCloudpickle</text>
+  <text x="470" y="183" class="small mono" fill="#3730a3">→ VlaPipelineSpec + 规范化 torch/linalg/vla MLIR</text>
+
+  <line x1="620" y1="196" x2="620" y2="210" stroke="#4f46e5" stroke-width="1.6" marker-end="url(#nano_arr_blue)"/>
+
+  <!-- Box 2: LICM-VLA Cut -->
+  <rect x="456" y="214" width="328" height="238" rx="7" fill="#f8fafc" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="470" y="234" class="card-hdr" fill="#1e3a8a">LICM-VLA 纪元切分外提（按 Epoch (t, k) 自动识别）</text>
+
+  <!-- Sub-box 2a: LoopInvariant -->
+  <rect x="468" y="244" width="304" height="84" rx="6" fill="#ecfdf5" stroke="#10b981" stroke-width="1.3"/>
+  <text x="480" y="263" class="body" font-weight="700" fill="#065f46">LoopInvariant(t) · 帧内只算 1 次 (k=0)</text>
+  <text x="480" y="281" class="small">ImagePack + 12×ViT + 18×DeltaNet + 6×FullAttn</text>
+  <text x="480" y="298" class="small">计算后直接写入 MultiReaderSlot，供 K 步只读复用</text>
+  <text x="480" y="315" class="small mono" fill="#065f46">外提产出：KV_prefix[6×(K,V)] + S_t 终态</text>
+
+  <!-- Cut Line -->
+  <line x1="464" y1="340" x2="776" y2="340" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <rect x="526" y="331" width="188" height="18" rx="4" fill="#fef2f2" stroke="#fca5a5"/>
+  <text x="620" y="344" text-anchor="middle" font-size="10" font-weight="700" fill="#b91c1c">LICM-VLA 循环不变切分边界</text>
+
+  <!-- Sub-box 2b: LoopVariant -->
+  <rect x="468" y="356" width="304" height="84" rx="6" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.3"/>
+  <text x="480" y="375" class="body" font-weight="700" fill="#5b21b6">LoopVariant(t, k) · Euler K=5 迭代循环体</text>
+  <text x="480" y="393" class="small">仅保留 6×_AdaRMSActionBlock + time_mlp + ODE 更新</text>
+  <text x="480" y="410" class="small">StageFusionPass 融合残差/归一化（z=h+ffn(h) 逃逸）</text>
+  <text x="480" y="427" class="small mono" fill="#5b21b6">消除 5× 重复编码开销，聚焦动作微步求解</text>
+
+  <line x1="620" y1="452" x2="620" y2="466" stroke="#db2777" stroke-width="1.6" marker-end="url(#nano_arr_violet)"/>
+
+  <!-- Box 3: PersistentStateContract -->
+  <rect x="456" y="470" width="328" height="158" rx="7" fill="#fdf2f8" stroke="#db2777" stroke-width="1.4"/>
+  <text x="470" y="490" class="card-hdr" fill="#9d174d">PersistentStateContract（显式状态与冒险契约）</text>
+
+  <rect x="468" y="500" width="304" height="36" rx="4" fill="#ffffff" stroke="#fbcfe8"/>
+  <text x="478" y="516" class="small" font-weight="700" fill="#831843">1. DeltaNet S_t：[18, B, 8, 64, 64] (BF16)</text>
+  <text x="478" y="530" class="small">RAW 冒险 · MirroredRingBuffer (2×W) 跨步读写隔离</text>
+
+  <rect x="468" y="542" width="304" height="36" rx="4" fill="#ffffff" stroke="#fbcfe8"/>
+  <text x="478" y="558" class="small" font-weight="700" fill="#831843">2. KV_prefix：[6, 2, B, 2, S, 128] (BF16)</text>
+  <text x="478" y="572" class="small">WAR 冒险 · MultiSegmentRing + t_retire 门控释放</text>
+
+  <rect x="468" y="584" width="304" height="36" rx="4" fill="#ffffff" stroke="#fbcfe8"/>
+  <text x="478" y="600" class="small" font-weight="700" fill="#831843">3. RTC chunk：异步控制周期动作前缀复用</text>
+  <text x="478" y="614" class="small">StaticBusWire 向量时钟裁剪 + StagedCommit O(1) 回滚</text>
+
+  <!-- Arrow Col 2 -> Col 3 -->
+  <line x1="798" y1="356" x2="830" y2="356" stroke="#b45309" stroke-width="2.2" marker-end="url(#nano_arr_amber)"/>
+  <text x="814" y="344" text-anchor="middle" class="small" font-weight="700" fill="#b45309">求解</text>
+
+  <!-- ==================== COLUMN 3: COST MODEL + PARETO + 4-CHANNEL HAL ==================== -->
+  <rect x="834" y="74" width="386" height="564" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="1027" y="98" text-anchor="middle" class="col-hdr" fill="#854d0e">3. Pareto 代价模型选核与 SM120 执行计划</text>
+
+  <!-- Box 1: Cost Model Pareto Kernel Selection -->
+  <rect x="848" y="110" width="358" height="196" rx="7" fill="#fefce8" stroke="#ca8a04" stroke-width="1.4"/>
+  <text x="862" y="130" class="card-hdr" fill="#713f12">GpuModel(sm_120) Pareto 算子选型（每子图 ≤ 3 候选）</text>
+
+  <rect x="860" y="140" width="334" height="48" rx="5" fill="#ffffff" stroke="#fde047"/>
+  <text x="870" y="158" class="body" font-weight="700" fill="#854d0e">• MXFP8 (1×32) 尾声融合 GEMM (E4M3 + E8M0)</text>
+  <text x="870" y="176" class="small">RMSNorm/SiLU→量化直出片上；ODE/S_t/Norm 保留 BF16</text>
+
+  <rect x="860" y="194" width="334" height="48" rx="5" fill="#ffffff" stroke="#fde047"/>
+  <text x="870" y="212" class="body" font-weight="700" fill="#854d0e">• GatedDeltaNet 融合递归核 + FlashAttn Split-KV</text>
+  <text x="870" y="230" class="small">L2 悬崖感知分块：直接就地更新 StateRegion S_t 与分段 KV</text>
+
+  <rect x="860" y="248" width="334" height="48" rx="5" fill="#ffffff" stroke="#fde047"/>
+  <text x="870" y="266" class="body" font-weight="700" fill="#854d0e">• Action MegaKernel + PDL 尾声级联发射</text>
+  <text x="870" y="284" class="small">K=5 步持久化描述符环 + L1 旁路邮箱，隐藏核发射开销</text>
+
+  <line x1="1027" y1="306" x2="1027" y2="320" stroke="#334155" stroke-width="1.6" marker-end="url(#nano_arr_slate)"/>
+
+  <!-- Box 2: FormalVerifier + Compiled Artifacts -->
+  <rect x="848" y="324" width="358" height="68" rx="7" fill="#fef2f2" stroke="#ef4444" stroke-width="1.4"/>
+  <text x="862" y="344" class="card-hdr" fill="#991b1b">FormalVerifier 四道门禁 + 统一编译产物</text>
+  <text x="862" y="362" class="small">校验预算 ≤ BudgetBroker · RAW/WAR/WAW 无竞争 · 无环 DAG</text>
+  <text x="862" y="379" class="small mono" fill="#7f1d1d">输出：.vmfb + .irpa + ExecutionPlan（含 KernelProvenance）</text>
+
+  <line x1="1027" y1="392" x2="1027" y2="406" stroke="#059669" stroke-width="1.6" marker-end="url(#nano_arr_teal)"/>
+
+  <!-- Box 3: 4-Channel Async Execution + StaticArenas + MirroredRingBuffer -->
+  <rect x="848" y="410" width="358" height="218" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+  <text x="862" y="432" class="card-hdr" fill="#ffffff">SM120 四通道异步执行引擎（_laser_hal_sm120.so）</text>
+
+  <!-- 4 Channels -->
+  <rect x="860" y="444" width="334" height="26" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/>
+  <text x="870" y="461" font-size="10.5" font-weight="600" fill="#38bdf8">CH0 IO / DMA</text>
+  <text x="964" y="461" font-size="10" fill="#cbd5e1">Pinned uint8 H2D + 异步 L2 权重预取</text>
+
+  <rect x="860" y="476" width="334" height="26" rx="4" fill="#1e293b" stroke="#34d399" stroke-width="1"/>
+  <text x="870" y="493" font-size="10.5" font-weight="600" fill="#34d399">CH1 视觉编码</text>
+  <text x="964" y="493" font-size="10" fill="#cbd5e1">uint8_image_pack + 12×ViT + 2×2 Merge</text>
+
+  <rect x="860" y="508" width="334" height="26" rx="4" fill="#1e293b" stroke="#a78bfa" stroke-width="1"/>
+  <text x="870" y="525" font-size="10.5" font-weight="600" fill="#a78bfa">CH2 前缀骨干</text>
+  <text x="964" y="525" font-size="10" fill="#cbd5e1">18×DeltaNet(S_t) + 6×FullAttn → KV_prefix</text>
+
+  <rect x="860" y="540" width="334" height="26" rx="4" fill="#1e293b" stroke="#fbbf24" stroke-width="1"/>
+  <text x="870" y="557" font-size="10.5" font-weight="600" fill="#fbbf24">CH3 动作求解</text>
+  <text x="964" y="557" font-size="10" fill="#cbd5e1">K=5 步 Action MegaKernel + PDL 级联</text>
+
+  <!-- StaticArenas & MirroredRingBuffer chips -->
+  <rect x="860" y="576" width="162" height="40" rx="5" fill="#1e293b" stroke="#475569"/>
+  <text x="941" y="593" text-anchor="middle" font-size="10.5" font-weight="700" fill="#34d399">StaticArenas</text>
+  <text x="941" y="608" text-anchor="middle" font-size="9.5" fill="#cbd5e1">4 池静态偏移 · 0 malloc</text>
+
+  <rect x="1032" y="576" width="162" height="40" rx="5" fill="#1e293b" stroke="#475569"/>
+  <text x="1113" y="593" text-anchor="middle" font-size="10.5" font-weight="700" fill="#f472b6">MirroredRingBuffer</text>
+  <text x="1113" y="608" text-anchor="middle" font-size="9.5" fill="#cbd5e1">2×W 双缓冲 + O(1) 回滚</text>
+
+  <!-- Bottom Caption -->
+  <text x="620" y="662" text-anchor="middle" font-size="11" fill="#64748b">注：整个编译与规划链路（Capture → LICM-VLA → Cost Model → FormalVerifier → HAL）绝不引用模型名称，仅依赖 VlaPipelineSpec 代数契约</text>
+</svg>

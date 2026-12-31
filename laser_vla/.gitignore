@@ -1,0 +1,23 @@
+# Keep the recorded metrics visible under the IREE artifact ignore rule.
+!/artifacts/
+build/
+.venv/
+artifacts/irpa/
+artifacts/mlir/*.mlir
+artifacts/vmfb*/
+backups/
+**/__pycache__/
+.pytest_cache/
+.import_linter_cache/
+*.vmfb
+*.irpa
+*.so
+*.o
+*.a
+*.npy
+*.sqlite
+*.nsys-rep
+*.tar.gz
+*.pre_*
+*.bin
+/tmp

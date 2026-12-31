@@ -1,0 +1,274 @@
+<svg id="fig_bench_rtc_n_star" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1380 880" width="100%" height="auto" role="img">
+  <defs>
+    <style>
+      #fig_bench_rtc_n_star { font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif; }
+      #fig_bench_rtc_n_star .title { font-size: 20px; font-weight: 700; fill: #0F172A; }
+      #fig_bench_rtc_n_star .subtitle { font-size: 12.2px; fill: #475569; }
+      #fig_bench_rtc_n_star .panel-hdr { font-size: 13.8px; font-weight: 700; fill: #0F172A; }
+      #fig_bench_rtc_n_star .card-hdr { font-size: 12px; font-weight: 700; fill: #0F172A; }
+      #fig_bench_rtc_n_star .body { font-size: 11px; fill: #334155; }
+      #fig_bench_rtc_n_star .small { font-size: 10px; fill: #475569; }
+      #fig_bench_rtc_n_star .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Noto Sans Mono CJK SC", monospace; font-size: 10px; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1380" height="880" rx="12" fill="#FAFBFD" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="690" y="35" text-anchor="middle" class="title">图 5：双帧率（30 fps &amp; 60 fps）参数化 RTC 截止时间与多机并发容量曲线（N*）</text>
+  <text x="690" y="57" text-anchor="middle" class="subtitle">N* = max{N : P90(N) ≤ D_max ∧ P95(N) ≤ D_max ∧ PeakVRAM(N) ≤ 24,463 MiB} · 仅单路 B=1 引擎标为 N/A；支持 xinfer SlotPool 多精度 N*</text>
+  <rect x="26" y="82" width="654" height="348" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+  <text x="42" y="105" class="panel-hdr">wall-oss-0.5</text>
+  <rect x="176.0" y="90.0" width="44.3" height="16.5" rx="4" fill="#DCFCE7" stroke="#86EFAC" stroke-width="1"/>
+  <text x="198.1" y="101.4" text-anchor="middle" font-size="8.4" font-weight="700" fill="#166534">真实权重</text>
+  <text x="664" y="104" text-anchor="end" class="small mono">30fps D_max=110.00ms | 60fps D_max=75.33ms</text>
+  <rect x="82" y="261.5" width="574.0" height="78.5" fill="#ECFDF5" opacity="0.40"/>
+  <rect x="82" y="286.3" width="574.0" height="53.7" fill="#EFF6FF" opacity="0.55"/>
+  <line x1="82" y1="340.0" x2="656" y2="340.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="76" y="343.5" text-anchor="end" class="small mono">0</text>
+  <line x1="82" y1="268.7" x2="656" y2="268.7" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="76" y="272.2" text-anchor="end" class="small mono">100</text>
+  <line x1="82" y1="197.3" x2="656" y2="197.3" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="76" y="200.8" text-anchor="end" class="small mono">200</text>
+  <line x1="82" y1="126.0" x2="656" y2="126.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="76" y="129.5" text-anchor="end" class="small mono">300</text>
+  <line x1="82.0" y1="126" x2="82.0" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82.0" y="355" text-anchor="middle" class="small mono">N=1</text>
+  <line x1="225.5" y1="126" x2="225.5" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="225.5" y="355" text-anchor="middle" class="small mono">N=2</text>
+  <line x1="369.0" y1="126" x2="369.0" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="369.0" y="355" text-anchor="middle" class="small mono">N=3</text>
+  <line x1="512.5" y1="126" x2="512.5" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="512.5" y="355" text-anchor="middle" class="small mono">N=4</text>
+  <line x1="656.0" y1="126" x2="656.0" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="656.0" y="355" text-anchor="middle" class="small mono">N=8</text>
+  <line x1="82" y1="261.5" x2="656" y2="261.5" stroke="#DC2626" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <text x="652" y="257.5" text-anchor="end" font-size="9.0" font-weight="700" fill="#DC2626">30fps 110.0ms</text>
+  <line x1="82" y1="286.3" x2="656" y2="286.3" stroke="#7C3AED" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="86" y="282.3" text-anchor="start" font-size="9.0" font-weight="700" fill="#7C3AED">60fps 75.3ms</text>
+  <polyline points="82.0,256.2 225.5,230.6 512.5,157.5 656.0,126.0" fill="none" stroke="#D97706" stroke-width="2.2" stroke-dasharray="4 3"/>
+  <circle cx="82.0" cy="256.2" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <circle cx="225.5" cy="230.6" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <circle cx="512.5" cy="157.5" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <circle cx="656.0" cy="126.0" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <polyline points="82.0,307.0 225.5,312.5 369.0,292.2 512.5,237.7" fill="none" stroke="#7C3AED" stroke-width="2.2" stroke-dasharray="3 2"/>
+  <polygon points="82.0,302.0 86.8,311.0 77.2,311.0" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="225.5,307.5 230.3,316.5 220.7,316.5" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="369.0,287.2 373.8,296.2 364.2,296.2" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="512.5,232.7 517.3,241.7 507.7,241.7" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polyline points="82.0,307.0 225.5,306.2 369.0,267.2" fill="none" stroke="#DB2777" stroke-width="2.2" stroke-dasharray="2 2"/>
+  <polygon points="82.0,302.0 86.8,311.0 77.2,311.0" fill="#DB2777" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="225.5,301.2 230.3,310.2 220.7,310.2" fill="#DB2777" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="369.0,262.2 373.8,271.2 364.2,271.2" fill="#DB2777" stroke="#FFFFFF" stroke-width="1"/>
+  <polyline points="82.0,315.9 225.5,291.4 512.5,256.2 656.0,191.6" fill="none" stroke="#2563EB" stroke-width="2.2"/>
+  <rect x="78.0" y="311.9" width="8" height="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="221.5" y="287.4" width="8" height="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="508.5" y="252.2" width="8" height="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="652.0" y="187.6" width="8" height="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <polyline points="82.0,316.0 225.5,294.0 512.5,257.4 656.0,192.4" fill="none" stroke="#059669" stroke-width="2.2"/>
+  <polygon points="82.0,311.0 87.0,316.0 82.0,321.0 77.0,316.0" fill="#059669" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="225.5,289.0 230.5,294.0 225.5,299.0 220.5,294.0" fill="#059669" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="512.5,252.4 517.5,257.4 512.5,262.4 507.5,257.4" fill="#059669" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="656.0,187.4 661.0,192.4 656.0,197.4 651.0,192.4" fill="#059669" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="82" y="362" width="574.0" height="56" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="369.0" y="377" text-anchor="middle" font-size="9.0" font-weight="700" fill="#0F172A">30fps N*: IREE=0 | xinfer=3 | Laser Fair=2 | Full+PDL=2</text>
+  <text x="369.0" y="394" text-anchor="middle" font-size="9.0" font-weight="700" fill="#2563EB">60fps N*: IREE=0 | xinfer=2 | Laser Fair=2 | Full+PDL=2</text>
+  <text x="369.0" y="411" text-anchor="middle" font-size="8.6" fill="#475569">xinfer SlotPool (仅 BF16, 30/60fps): BF16=3/2</text>
+  <rect x="700" y="82" width="654" height="348" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+  <text x="716" y="105" class="panel-hdr">wall-oss-1.0-nano</text>
+  <rect x="850.0" y="90.0" width="78.5" height="16.5" rx="4" fill="#E0E7FF" stroke="#A5B4FC" stroke-width="1"/>
+  <text x="889.3" y="101.4" text-anchor="middle" font-size="8.4" font-weight="700" fill="#3730A3">精确架构模拟权重</text>
+  <text x="1338" y="104" text-anchor="end" class="small mono">30fps D_max=110.00ms | 60fps D_max=75.33ms</text>
+  <rect x="756" y="222.3" width="574.0" height="117.7" fill="#ECFDF5" opacity="0.40"/>
+  <rect x="756" y="259.4" width="574.0" height="80.6" fill="#EFF6FF" opacity="0.55"/>
+  <line x1="756" y1="340.0" x2="1330" y2="340.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="750" y="343.5" text-anchor="end" class="small mono">0</text>
+  <line x1="756" y1="286.5" x2="1330" y2="286.5" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="750" y="290.0" text-anchor="end" class="small mono">50</text>
+  <line x1="756" y1="233.0" x2="1330" y2="233.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="750" y="236.5" text-anchor="end" class="small mono">100</text>
+  <line x1="756" y1="179.5" x2="1330" y2="179.5" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="750" y="183.0" text-anchor="end" class="small mono">150</text>
+  <line x1="756" y1="126.0" x2="1330" y2="126.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="750" y="129.5" text-anchor="end" class="small mono">200</text>
+  <line x1="756.0" y1="126" x2="756.0" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="756.0" y="355" text-anchor="middle" class="small mono">N=1</text>
+  <line x1="813.4" y1="126" x2="813.4" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="813.4" y="355" text-anchor="middle" class="small mono">N=2</text>
+  <line x1="870.8" y1="126" x2="870.8" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="870.8" y="355" text-anchor="middle" class="small mono">N=3</text>
+  <line x1="928.2" y1="126" x2="928.2" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="928.2" y="355" text-anchor="middle" class="small mono">N=4</text>
+  <line x1="985.6" y1="126" x2="985.6" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="985.6" y="355" text-anchor="middle" class="small mono">N=5</text>
+  <line x1="1043.0" y1="126" x2="1043.0" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1043.0" y="355" text-anchor="middle" class="small mono">N=6</text>
+  <line x1="1100.4" y1="126" x2="1100.4" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1100.4" y="355" text-anchor="middle" class="small mono">N=7</text>
+  <line x1="1157.8" y1="126" x2="1157.8" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1157.8" y="355" text-anchor="middle" class="small mono">N=8</text>
+  <line x1="1215.2" y1="126" x2="1215.2" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1215.2" y="355" text-anchor="middle" class="small mono">N=9</text>
+  <line x1="1272.6" y1="126" x2="1272.6" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1272.6" y="355" text-anchor="middle" class="small mono">N=10</text>
+  <line x1="1330.0" y1="126" x2="1330.0" y2="340" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1330.0" y="355" text-anchor="middle" class="small mono">N=12</text>
+  <line x1="756" y1="222.3" x2="1330" y2="222.3" stroke="#DC2626" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <text x="1326" y="218.3" text-anchor="end" font-size="9.0" font-weight="700" fill="#DC2626">30fps 110.0ms</text>
+  <line x1="756" y1="259.4" x2="1330" y2="259.4" stroke="#7C3AED" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="760" y="255.4" text-anchor="start" font-size="9.0" font-weight="700" fill="#7C3AED">60fps 75.3ms</text>
+  <polyline points="756.0,183.9 813.4,126.0 928.2,126.0 1157.8,126.0" fill="none" stroke="#D97706" stroke-width="2.2" stroke-dasharray="4 3"/>
+  <circle cx="756.0" cy="183.9" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <circle cx="813.4" cy="126.0" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <circle cx="928.2" cy="126.0" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <circle cx="1157.8" cy="126.0" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <polyline points="756.0,324.7 813.4,324.0 870.8,321.4 928.2,314.1 985.6,308.0 1043.0,308.1 1100.4,302.1 1157.8,285.7 1215.2,284.2 1272.6,268.1 1330.0,178.8" fill="none" stroke="#7C3AED" stroke-width="2.2" stroke-dasharray="3 2"/>
+  <polygon points="756.0,319.7 760.8,328.7 751.2,328.7" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="813.4,319.0 818.2,328.0 808.6,328.0" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="870.8,316.4 875.6,325.4 866.0,325.4" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="928.2,309.1 933.0,318.1 923.4,318.1" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="985.6,303.0 990.4,312.0 980.8,312.0" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1043.0,303.1 1047.8,312.1 1038.2,312.1" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1100.4,297.1 1105.2,306.1 1095.6,306.1" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1157.8,280.7 1162.6,289.7 1153.0,289.7" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1215.2,279.2 1220.0,288.2 1210.4,288.2" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1272.6,263.1 1277.4,272.1 1267.8,272.1" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1330.0,173.8 1334.8,182.8 1325.2,182.8" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polyline points="756.0,324.7 813.4,321.1 870.8,315.2 928.2,311.7 985.6,305.6 1043.0,298.5 1100.4,275.1 1157.8,236.7" fill="none" stroke="#DB2777" stroke-width="2.2" stroke-dasharray="2 2"/>
+  <polygon points="756.0,319.7 760.8,328.7 751.2,328.7" fill="#DB2777" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="813.4,316.1 818.2,325.1 808.6,325.1" fill="#DB2777" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="870.8,310.2 875.6,319.2 866.0,319.2" fill="#DB2777" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="928.2,306.7 933.0,315.7 923.4,315.7" fill="#DB2777" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="985.6,300.6 990.4,309.6 980.8,309.6" fill="#DB2777" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1043.0,293.5 1047.8,302.5 1038.2,302.5" fill="#DB2777" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1100.4,270.1 1105.2,279.1 1095.6,279.1" fill="#DB2777" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1157.8,231.7 1162.6,240.7 1153.0,240.7" fill="#DB2777" stroke="#FFFFFF" stroke-width="1"/>
+  <polyline points="756.0,326.6 813.4,312.6 928.2,288.7 1157.8,245.0" fill="none" stroke="#2563EB" stroke-width="2.2"/>
+  <rect x="752.0" y="322.6" width="8" height="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="809.4" y="308.6" width="8" height="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="924.2" y="284.7" width="8" height="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="1153.8" y="241.0" width="8" height="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <polyline points="756.0,326.5 813.4,312.5 928.2,288.5 1157.8,245.8" fill="none" stroke="#059669" stroke-width="2.2"/>
+  <polygon points="756.0,321.5 761.0,326.5 756.0,331.5 751.0,326.5" fill="#059669" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="813.4,307.5 818.4,312.5 813.4,317.5 808.4,312.5" fill="#059669" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="928.2,283.5 933.2,288.5 928.2,293.5 923.2,288.5" fill="#059669" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1157.8,240.8 1162.8,245.8 1157.8,250.8 1152.8,245.8" fill="#059669" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="756" y="362" width="574.0" height="56" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="1043.0" y="377" text-anchor="middle" font-size="9.0" font-weight="700" fill="#0F172A">30fps N*: IREE=0 | xinfer=10 | Laser Fair=8 | Full+PDL=8</text>
+  <text x="1043.0" y="394" text-anchor="middle" font-size="9.0" font-weight="700" fill="#2563EB">60fps N*: IREE=0 | xinfer=7 | Laser Fair=4 | Full+PDL=4</text>
+  <text x="1043.0" y="411" text-anchor="middle" font-size="8.6" fill="#475569">xinfer SlotPool (30/60fps): BF16=5/4 · MXFP8=8/6 · NVFP4=10/7</text>
+  <rect x="26" y="448" width="654" height="348" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+  <text x="42" y="471" class="panel-hdr">gr00t (N1.7)</text>
+  <rect x="176.0" y="456.0" width="93.4" height="16.5" rx="4" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
+  <text x="222.7" y="467.4" text-anchor="middle" font-size="8.4" font-weight="700" fill="#92400E">混合(真主干+模拟头)</text>
+  <text x="664" y="470" text-anchor="end" class="small mono">30fps D_max=150.00ms | 60fps D_max=92.00ms</text>
+  <rect x="82" y="545.5" width="574.0" height="160.5" fill="#ECFDF5" opacity="0.40"/>
+  <rect x="82" y="607.6" width="574.0" height="98.4" fill="#EFF6FF" opacity="0.55"/>
+  <line x1="82" y1="706.0" x2="656" y2="706.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="76" y="709.5" text-anchor="end" class="small mono">0</text>
+  <line x1="82" y1="652.5" x2="656" y2="652.5" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="76" y="656.0" text-anchor="end" class="small mono">50</text>
+  <line x1="82" y1="599.0" x2="656" y2="599.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="76" y="602.5" text-anchor="end" class="small mono">100</text>
+  <line x1="82" y1="545.5" x2="656" y2="545.5" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="76" y="549.0" text-anchor="end" class="small mono">150</text>
+  <line x1="82" y1="492.0" x2="656" y2="492.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="76" y="495.5" text-anchor="end" class="small mono">200</text>
+  <line x1="82.0" y1="492" x2="82.0" y2="706" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82.0" y="721" text-anchor="middle" class="small mono">N=1</text>
+  <line x1="273.3" y1="492" x2="273.3" y2="706" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="273.3" y="721" text-anchor="middle" class="small mono">N=2</text>
+  <line x1="464.7" y1="492" x2="464.7" y2="706" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="464.7" y="721" text-anchor="middle" class="small mono">N=4</text>
+  <line x1="656.0" y1="492" x2="656.0" y2="706" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="656.0" y="721" text-anchor="middle" class="small mono">N=8</text>
+  <line x1="82" y1="545.5" x2="656" y2="545.5" stroke="#DC2626" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <text x="652" y="541.5" text-anchor="end" font-size="9.0" font-weight="700" fill="#DC2626">30fps 150.0ms</text>
+  <line x1="82" y1="607.6" x2="656" y2="607.6" stroke="#7C3AED" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="86" y="603.6" text-anchor="start" font-size="9.0" font-weight="700" fill="#7C3AED">60fps 92.0ms</text>
+  <polyline points="82.0,622.0 273.3,569.7 464.7,492.0 656.0,492.0" fill="none" stroke="#D97706" stroke-width="2.2" stroke-dasharray="4 3"/>
+  <circle cx="82.0" cy="622.0" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <circle cx="273.3" cy="569.7" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <circle cx="464.7" cy="492.0" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <circle cx="656.0" cy="492.0" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="78.0" y="679.1" width="8" height="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="82.0,678.0 87.0,683.0 82.0,688.0 77.0,683.0" fill="#059669" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="82" y="728" width="574.0" height="56" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="369.0" y="743" text-anchor="middle" font-size="9.0" font-weight="700" fill="#0F172A">30fps N*: IREE=2 | ApxInf=N/A | FlashRT=N/A(仅单路) | Laser Fair=1 | Full+PDL=1</text>
+  <text x="369.0" y="760" text-anchor="middle" font-size="9.0" font-weight="700" fill="#2563EB">60fps N*: IREE=1 | ApxInf=N/A | FlashRT=N/A(仅单路) | Laser Fair=1 | Full+PDL=1</text>
+  <text x="369.0" y="777" text-anchor="middle" font-size="8.6" fill="#475569">ApxInf 与 FlashRT 均仅支持单路 B=1 推理，多机并发容量记为 N/A</text>
+  <rect x="700" y="448" width="654" height="348" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+  <text x="716" y="471" class="panel-hdr">pi-0.5</text>
+  <rect x="850.0" y="456.0" width="78.5" height="16.5" rx="4" fill="#E0E7FF" stroke="#A5B4FC" stroke-width="1"/>
+  <text x="889.3" y="467.4" text-anchor="middle" font-size="8.4" font-weight="700" fill="#3730A3">精确架构模拟权重</text>
+  <text x="1338" y="470" text-anchor="end" class="small mono">30fps D_max=123.33ms | 60fps D_max=42.00ms</text>
+  <rect x="756" y="640.0" width="574.0" height="66.0" fill="#ECFDF5" opacity="0.40"/>
+  <rect x="756" y="683.5" width="574.0" height="22.5" fill="#EFF6FF" opacity="0.55"/>
+  <line x1="756" y1="706.0" x2="1330" y2="706.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="750" y="709.5" text-anchor="end" class="small mono">0</text>
+  <line x1="756" y1="652.5" x2="1330" y2="652.5" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="750" y="656.0" text-anchor="end" class="small mono">100</text>
+  <line x1="756" y1="599.0" x2="1330" y2="599.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="750" y="602.5" text-anchor="end" class="small mono">200</text>
+  <line x1="756" y1="545.5" x2="1330" y2="545.5" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="750" y="549.0" text-anchor="end" class="small mono">300</text>
+  <line x1="756" y1="492.0" x2="1330" y2="492.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="750" y="495.5" text-anchor="end" class="small mono">400</text>
+  <line x1="756.0" y1="492" x2="756.0" y2="706" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="756.0" y="721" text-anchor="middle" class="small mono">N=1</text>
+  <line x1="851.7" y1="492" x2="851.7" y2="706" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="851.7" y="721" text-anchor="middle" class="small mono">N=2</text>
+  <line x1="947.3" y1="492" x2="947.3" y2="706" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="947.3" y="721" text-anchor="middle" class="small mono">N=4</text>
+  <line x1="1043.0" y1="492" x2="1043.0" y2="706" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1043.0" y="721" text-anchor="middle" class="small mono">N=6</text>
+  <line x1="1138.7" y1="492" x2="1138.7" y2="706" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1138.7" y="721" text-anchor="middle" class="small mono">N=8</text>
+  <line x1="1234.3" y1="492" x2="1234.3" y2="706" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1234.3" y="721" text-anchor="middle" class="small mono">N=10</text>
+  <line x1="1330.0" y1="492" x2="1330.0" y2="706" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1330.0" y="721" text-anchor="middle" class="small mono">N=12</text>
+  <line x1="756" y1="640.0" x2="1330" y2="640.0" stroke="#DC2626" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <text x="1326" y="636.0" text-anchor="end" font-size="9.0" font-weight="700" fill="#DC2626">30fps 123.3ms</text>
+  <line x1="756" y1="683.5" x2="1330" y2="683.5" stroke="#7C3AED" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="760" y="679.5" text-anchor="start" font-size="9.0" font-weight="700" fill="#7C3AED">60fps 42.0ms</text>
+  <polyline points="756.0,607.1 851.7,581.6 947.3,501.2" fill="none" stroke="#D97706" stroke-width="2.2" stroke-dasharray="4 3"/>
+  <circle cx="756.0" cy="607.1" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <circle cx="851.7" cy="581.6" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <circle cx="947.3" cy="501.2" r="4.2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <polyline points="756.0,698.5 851.7,688.3 947.3,673.9 1043.0,641.7 1138.7,649.3 1234.3,640.8 1330.0,624.0" fill="none" stroke="#7C3AED" stroke-width="2.2" stroke-dasharray="3 2"/>
+  <polygon points="756.0,693.5 760.8,702.5 751.2,702.5" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="851.7,683.3 856.5,692.3 846.9,692.3" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="947.3,668.9 952.1,677.9 942.5,677.9" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1043.0,636.7 1047.8,645.7 1038.2,645.7" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1138.7,644.3 1143.5,653.3 1133.9,653.3" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1234.3,635.8 1239.1,644.8 1229.5,644.8" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1330.0,619.0 1334.8,628.0 1325.2,628.0" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <polyline points="756.0,690.7 851.7,654.7 947.3,622.6 1138.7,547.2" fill="none" stroke="#2563EB" stroke-width="2.2"/>
+  <rect x="752.0" y="686.7" width="8" height="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="847.7" y="650.7" width="8" height="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="943.3" y="618.6" width="8" height="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="1134.7" y="543.2" width="8" height="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <polyline points="756.0,691.4 851.7,657.5 947.3,622.8 1138.7,547.3" fill="none" stroke="#059669" stroke-width="2.2"/>
+  <polygon points="756.0,686.4 761.0,691.4 756.0,696.4 751.0,691.4" fill="#059669" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="851.7,652.5 856.7,657.5 851.7,662.5 846.7,657.5" fill="#059669" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="947.3,617.8 952.3,622.8 947.3,627.8 942.3,622.8" fill="#059669" stroke="#FFFFFF" stroke-width="1"/>
+  <polygon points="1138.7,542.3 1143.7,547.3 1138.7,552.3 1133.7,547.3" fill="#059669" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="756" y="728" width="574.0" height="56" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="1043.0" y="743" text-anchor="middle" font-size="9.0" font-weight="700" fill="#0F172A">30fps N*: IREE=0 | ApxInf=N/A | FlashRT skinny=10 | Laser Fair=2 | Full+PDL=2</text>
+  <text x="1043.0" y="760" text-anchor="middle" font-size="9.0" font-weight="700" fill="#2563EB">60fps N*: IREE=0 | ApxInf=N/A | FlashRT skinny=2 | Laser Fair=1 | Full+PDL=1</text>
+  <text x="1043.0" y="777" text-anchor="middle" font-size="8.6" fill="#475569">ApxInf 与 FlashRT Fused 仅单路 B=1（记为 N/A）；FlashRT skinny 支持 B&gt;1</text>
+  <rect x="26" y="810" width="1328" height="56" rx="8" fill="#F1F5F9" stroke="#CBD5E1"/>
+  <circle cx="50.0" cy="826.5" r="4.5" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <text x="61.0" y="830.0" class="small" fill="#0F172A">Stock IREE (P95 虚线)</text>
+  <polygon points="202.6,821.5 207.6,831.5 197.6,831.5" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1"/>
+  <text x="213.6" y="830.0" class="small" fill="#0F172A">SOTA 30fps / 多槽并发</text>
+  <polygon points="353.0,821.5 358.0,831.5 348.0,831.5" fill="#DB2777" stroke="#FFFFFF" stroke-width="1"/>
+  <text x="364.0" y="830.0" class="small" fill="#0F172A">xinfer SlotPool 60fps</text>
+  <rect x="503.3" y="822.0" width="9" height="9" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <text x="518.8" y="830.0" class="small" fill="#0F172A">Laser Fair PDL=OFF (P95)</text>
+  <polygon points="680.0,821.5 685.0,826.5 680.0,831.5 675.0,826.5" fill="#059669" stroke="#FFFFFF" stroke-width="1"/>
+  <text x="691.0" y="830.0" class="small" fill="#0F172A">Laser Full +PDL (P95)</text>
+  <line x1="828.8" y1="826.5" x2="842.8" y2="826.5" stroke="#DC2626" stroke-width="2.4"/>
+  <text x="845.8" y="830.0" class="small" fill="#0F172A">30fps D_max</text>
+  <line x1="925.6" y1="826.5" x2="939.6" y2="826.5" stroke="#7C3AED" stroke-width="2.4"/>
+  <text x="942.6" y="830.0" class="small" fill="#0F172A">60fps D_max</text>
+  <text x="44" y="852" class="small">注：xinfer 经 SlotPool 实测支持多机并发（BF16/MXFP8/NVFP4）；仅单路 B=1 引擎（ApxInf、FlashRT gr00t 与 pi-0.5 Fused）标为 N/A（仅单路 B=1），不绘制并发容量曲线（82 SM，VRAM≤24,463 MiB）。</text>
+</svg>

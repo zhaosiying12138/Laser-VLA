@@ -1,0 +1,129 @@
+<svg id="fig_vla_3_1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 770" width="100%" height="auto">
+  <defs>
+    <style>
+      #fig_vla_3_1 {
+        font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      #fig_vla_3_1 .title { font-size: 20px; font-weight: 700; fill: #0f172a; }
+      #fig_vla_3_1 .subtitle { font-size: 13px; fill: #475569; }
+      #fig_vla_3_1 .mod-hdr { font-size: 14px; font-weight: 700; fill: #1e293b; }
+      #fig_vla_3_1 .ir-hdr { font-size: 13px; font-weight: 700; }
+      #fig_vla_3_1 .body { font-size: 11px; fill: #334155; }
+      #fig_vla_3_1 .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Noto Sans Mono CJK SC", monospace;
+      }
+    </style>
+    <marker id="fig_vla_3_1_arr_b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="fig_vla_3_1_arr_t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
+    </marker>
+    <marker id="fig_vla_3_1_arr_p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+
+  <rect width="1320" height="770" rx="12" fill="#f8fafc"/>
+  <text x="660" y="38" text-anchor="middle" class="title">图 3.1：统一 VlaPipelineSpec IR：零模型特化抽象层</text>
+  <text x="660" y="62" text-anchor="middle" class="subtitle">四大异构 VLA 均降维至五个参数化 IR 原语；全部编译 Pass 仅检查代数特征，绝不识别模型名称</text>
+
+  <!-- Top Row: 4 Source Models -->
+  <rect x="32" y="84" width="296" height="122" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="180" y="108" text-anchor="middle" class="mod-hdr">wall-oss-0.5</text>
+  <text x="46" y="130" class="body" fill="#475569">• ViT：Qwen2.5-VL 32L (win+full)</text>
+  <text x="46" y="148" class="body" fill="#475569">• Prefix：36L MoT Exp-0 (GQA 16/2)</text>
+  <text x="46" y="166" class="body" fill="#475569">• Action：36L Exp-1，5/10 步 Euler</text>
+  <text x="46" y="184" class="body" fill="#475569">• State：RTC 延迟前缀 + Prompt KV</text>
+
+  <rect x="352" y="84" width="296" height="122" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="500" y="108" text-anchor="middle" class="mod-hdr">wall-oss-1.0-nano</text>
+  <text x="366" y="130" class="body" fill="#475569">• ViT：Qwen3.5 (位置插值, 分段 Attn)</text>
+  <text x="366" y="148" class="body" fill="#475569">• Prefix：GatedDeltaNet + FullAttn</text>
+  <text x="366" y="166" class="body" fill="#475569">• Action：AdaRMS，跳过 DeltaNet 层</text>
+  <text x="366" y="184" class="body" fill="#475569">• State：RTC + DeltaNet S_t / KV 前缀</text>
+
+  <rect x="672" y="84" width="296" height="122" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="820" y="108" text-anchor="middle" class="mod-hdr">gr00t (N1.7)</text>
+  <text x="686" y="130" class="body" fill="#475569">• ViT：Cosmos Qwen3-VL + DeepStack</text>
+  <text x="686" y="148" class="body" fill="#475569">• Prefix：16L Qwen3 + vlln + 4L VLSA</text>
+  <text x="686" y="166" class="body" fill="#475569">• Action：32L DiT（交替 Cross-Attn）</text>
+  <text x="686" y="184" class="body" fill="#475569">• 静态选择：Embodiment 构型索引</text>
+
+  <rect x="992" y="84" width="296" height="122" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="1140" y="108" text-anchor="middle" class="mod-hdr">pi-0.5</text>
+  <text x="1006" y="130" class="body" fill="#475569">• ViT：SigLIP 27L (224², patch 14)</text>
+  <text x="1006" y="148" class="body" fill="#475569">• Prefix：PaliGemma-2B 18L (8Q/1KV)</text>
+  <text x="1006" y="166" class="body" fill="#475569">• Action：Gemma-300M 18L，10 步迭代</text>
+  <text x="1006" y="184" class="body" fill="#475569">• State：RTC 引导项与本体状态</text>
+
+  <!-- Capture funnel -->
+  <line x1="180" y1="206" x2="180" y2="238" stroke="#2563eb" stroke-width="1.8" marker-end="url(#fig_vla_3_1_arr_b)"/>
+  <line x1="500" y1="206" x2="500" y2="238" stroke="#2563eb" stroke-width="1.8" marker-end="url(#fig_vla_3_1_arr_b)"/>
+  <line x1="820" y1="206" x2="820" y2="238" stroke="#2563eb" stroke-width="1.8" marker-end="url(#fig_vla_3_1_arr_b)"/>
+  <line x1="1140" y1="206" x2="1140" y2="238" stroke="#2563eb" stroke-width="1.8" marker-end="url(#fig_vla_3_1_arr_b)"/>
+
+  <rect x="32" y="244" width="1256" height="46" rx="8" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="660" y="272" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">零显存符号捕获（Meta + FakeTensor + TrackedScalar + AST 污点分析）→ 规范化 VlaPipelineSpec IR</text>
+
+  <!-- Main Unified IR Container -->
+  <rect x="32" y="308" width="1256" height="304" rx="10" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+  <text x="52" y="336" font-size="14" font-weight="700" fill="#0f172a">VlaPipelineSpec（模型无关特征图 —— 全链路零 "if model == ..." 分支）</text>
+
+  <!-- Construct 1: EncoderStage -->
+  <rect x="50" y="352" width="274" height="168" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="187" y="376" text-anchor="middle" class="ir-hdr" fill="#0369a1">1. EncoderStage</text>
+  <text x="64" y="398" class="body mono">AttnBlock(</text>
+  <text x="74" y="416" class="body mono">pattern = window|segment|full,</text>
+  <text x="74" y="434" class="body mono">pos_enc = RoPE2D | learned,</text>
+  <text x="74" y="452" class="body mono">tap_exports = [DeepStack|final]</text>
+  <text x="64" y="470" class="body mono">) + SpatialMerge(factor)</text>
+  <text x="64" y="502" font-size="10.5" font-weight="600" fill="#0369a1">纪元：(Frame t, Step 0) [LoopInvariant]</text>
+
+  <line x1="324" y1="436" x2="346" y2="436" stroke="#0d9488" stroke-width="2" marker-end="url(#fig_vla_3_1_arr_t)"/>
+
+  <!-- Construct 2: BackboneBlockList -->
+  <rect x="350" y="352" width="292" height="168" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5"/>
+  <text x="496" y="376" text-anchor="middle" class="ir-hdr" fill="#0f766e">2. BackboneBlockList</text>
+  <text x="364" y="398" class="body">类型化层序列：</text>
+  <text x="374" y="416" class="body mono">TokenMixer = FullAttn(GQA) |</text>
+  <text x="386" y="434" class="body mono">LinearRecurrence(GatedDeltaNet)</text>
+  <text x="374" y="452" class="body mono">FFN = SiLU | GeGLU | GELU</text>
+  <text x="364" y="472" class="body">导出：KVExportSpec / HiddenTapSpec</text>
+  <text x="364" y="502" font-size="10.5" font-weight="600" fill="#0f766e">LICM-VLA 切分 → Prefix KV / Cross-KV</text>
+
+  <line x1="642" y1="436" x2="664" y2="436" stroke="#7c3aed" stroke-width="2" marker-end="url(#fig_vla_3_1_arr_p)"/>
+
+  <!-- Construct 3: IterativeSolverLoop -->
+  <rect x="668" y="352" width="304" height="168" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="820" y="376" text-anchor="middle" class="ir-hdr" fill="#5b21b6">3. IterativeSolverLoop</text>
+  <text x="682" y="398" class="body">可展开迭代 DAG（steps = K, 积分器）：</text>
+  <text x="692" y="416" class="body mono">CoupledBlock(self_attn,</text>
+  <text x="704" y="434" class="body mono">cross_or_prefix_attn,</text>
+  <text x="704" y="452" class="body mono">cond_norm = RMS|AdaRMS|AdaLN)</text>
+  <text x="682" y="472" class="body">读取循环不变 Tap 与条件调制向量</text>
+  <text x="682" y="502" font-size="10.5" font-weight="600" fill="#5b21b6">纪元：(Frame t, Step k=1..K) [Variant]</text>
+
+  <!-- Construct 4 & 5 -->
+  <rect x="996" y="352" width="274" height="78" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5"/>
+  <text x="1133" y="374" text-anchor="middle" font-size="12.5" font-weight="700" fill="#854d0e">4. IndexedParamSelect</text>
+  <text x="1010" y="395" class="body" fill="#475569">加载期不可变分支特化</text>
+  <text x="1010" y="414" class="body" fill="#475569">（如 gr00t 构型索引 → ConstantBank）</text>
+
+  <rect x="996" y="442" width="274" height="78" rx="8" fill="#fdf2f8" stroke="#db2777" stroke-width="1.5"/>
+  <text x="1133" y="464" text-anchor="middle" font-size="12.5" font-weight="700" fill="#9d174d">5. PersistentStateContract</text>
+  <text x="1010" y="485" class="body" fill="#475569">跨步/跨周期 RingBuffer 持久状态</text>
+  <text x="1010" y="504" class="body" fill="#475569">（RTC、DeltaNet S_t、RAW/WAR/WAW）</text>
+
+  <!-- Trait footer inside IR box -->
+  <rect x="50" y="536" width="1220" height="60" rx="6" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="660" y="558" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">通用编译器 Pass 代数特征接口（全部中端与后端 Pass 唯一依赖）</text>
+  <text x="660" y="580" text-anchor="middle" font-size="11.5" fill="#334155">OpContract (GEMM/Attn/Recurrence/Norm/Elem)  |  DependencyCut (LoopInvariant vs Variant)  |  MemoryFootprint  |  QuantizationDomain  |  LatencyCostModel</text>
+
+  <!-- Bottom universal lowering target -->
+  <line x1="660" y1="612" x2="660" y2="640" stroke="#2563eb" stroke-width="2" marker-end="url(#fig_vla_3_1_arr_b)"/>
+  <rect x="32" y="646" width="1256" height="98" rx="8" fill="#0f172a"/>
+  <text x="660" y="675" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">统一求解编译栈（IREE / MLIR 方言 + DES 调度器 + FormalVerifier）→ 静态 ExecutionPlan</text>
+  <text x="660" y="700" text-anchor="middle" font-size="12" fill="#cbd5e1">接入第 5 个 VLA 模型仅需标准前端 FX / iree-turbine 符号捕获 —— 编译器 Pass 零改动、零模型特化分支</text>
+  <text x="660" y="723" text-anchor="middle" font-size="11" fill="#94a3b8">静态 Lint 与 CI 门禁强制约束：compiler/、cost_model/、verifier/、runtime/ 目录 grep(模型名) == 0</text>
+</svg>

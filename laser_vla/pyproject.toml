@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "laser-vla"
+version = "0.2.0"
+description = "IREE-based model-agnostic VLA compiler and deterministic SM120a HAL runtime"
+readme = { text = "Laser-VLA model adapters for IREE. See the [project documentation](https://github.com/zhaosiying12138/Laser-VLA) for setup and usage.", content-type = "text/markdown" }
+requires-python = ">=3.12"
+license = { text = "GPL-3.0-or-later" }
+dependencies = [
+    "numpy>=2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["python"]
+include = ["laser_vla_models"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["python"]
+addopts = "-ra"

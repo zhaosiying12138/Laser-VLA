@@ -1,0 +1,166 @@
+<svg id="fig_bench_stage_breakdown_vram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1380 740" width="100%" height="auto" role="img">
+  <defs>
+    <style>
+      #fig_bench_stage_breakdown_vram { font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif; }
+      #fig_bench_stage_breakdown_vram .title { font-size: 20px; font-weight: 700; fill: #0F172A; }
+      #fig_bench_stage_breakdown_vram .subtitle { font-size: 12.2px; fill: #475569; }
+      #fig_bench_stage_breakdown_vram .panel-hdr { font-size: 13.8px; font-weight: 700; fill: #0F172A; }
+      #fig_bench_stage_breakdown_vram .card-hdr { font-size: 12px; font-weight: 700; fill: #0F172A; }
+      #fig_bench_stage_breakdown_vram .body { font-size: 11px; fill: #334155; }
+      #fig_bench_stage_breakdown_vram .small { font-size: 10px; fill: #475569; }
+      #fig_bench_stage_breakdown_vram .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Noto Sans Mono CJK SC", monospace; font-size: 10px; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1380" height="740" rx="12" fill="#FAFBFD" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="690" y="35" text-anchor="middle" class="title">图 6：端到端阶段耗时拆解与峰值显存（VRAM）对比</text>
+  <text x="690" y="57" text-anchor="middle" class="subtitle">ImagePack+ViT / Prefix·DeltaNet / Action K-step 阶段拆解 · Stock IREE 与最强 SOTA 显存对比 · 稳态 cudaMalloc == 0</text>
+  <rect x="26" y="82" width="654" height="594" rx="10" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+  <text x="44" y="110" class="panel-hdr" style="fill: #2563EB;">A. Laser-VLA Fair-Matched 阶段耗时拆解与实时性指标</text>
+  <rect x="44.0" y="125.0" width="11" height="11" rx="2" fill="#0891B2"/>
+  <text x="61.0" y="134.0" class="small" fill="#0F172A">ImagePack + ViT</text>
+  <rect x="164.0" y="125.0" width="11" height="11" rx="2" fill="#2563EB"/>
+  <text x="181.0" y="134.0" class="small" fill="#0F172A">Prefix / DeltaNet</text>
+  <rect x="295.6" y="125.0" width="11" height="11" rx="2" fill="#D97706"/>
+  <text x="312.6" y="134.0" class="small" fill="#0F172A">Action K-step</text>
+  <line x1="212.0" y1="158" x2="212.0" y2="624" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="212.0" y="640" text-anchor="middle" class="small mono">0</text>
+  <line x1="306.0" y1="158" x2="306.0" y2="624" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="306.0" y="640" text-anchor="middle" class="small mono">10</text>
+  <line x1="400.0" y1="158" x2="400.0" y2="624" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="400.0" y="640" text-anchor="middle" class="small mono">20</text>
+  <line x1="494.0" y1="158" x2="494.0" y2="624" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="494.0" y="640" text-anchor="middle" class="small mono">30</text>
+  <line x1="588.0" y1="158" x2="588.0" y2="624" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="588.0" y="640" text-anchor="middle" class="small mono">40</text>
+  <text x="400.0" y="659" text-anchor="middle" class="small">端到端阶段耗时 P50 (ms，线性刻度)</text>
+  <text x="40" y="184.0" font-size="11.5" font-weight="700" fill="#0F172A">wall-oss-0.5</text>
+  <rect x="40.0" y="192.0" width="42.9" height="16.5" rx="4" fill="#DCFCE7" stroke="#86EFAC" stroke-width="1"/>
+  <text x="61.4" y="203.4" text-anchor="middle" font-size="8.3" font-weight="700" fill="#166534">真实权重</text>
+  <rect x="212.0" y="178.0" width="215.1" height="26.0" rx="2" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <text x="319.6" y="194.5" text-anchor="middle" font-size="9.0" font-weight="700" fill="#FFFFFF">22.89ms</text>
+  <rect x="427.2" y="178.0" width="95.3" height="26.0" rx="2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <text x="474.8" y="194.5" text-anchor="middle" font-size="9.0" font-weight="700" fill="#FFFFFF">10.14ms</text>
+  <text x="528.5" y="195.0" font-size="10" font-weight="700" fill="#0F172A">33.03 ms</text>
+  <text x="212" y="224.0" class="small">ViT 0% · Prefix 69% · Action 31% | 冷启动 15.4s | 33ms抖动 1709μs</text>
+  <line x1="40" y1="274.5" x2="666" y2="274.5" stroke="#E2E8F0" stroke-dasharray="4 4"/>
+  <text x="40" y="300.5" font-size="11.5" font-weight="700" fill="#0F172A">wall-oss-1.0-nano</text>
+  <rect x="40.0" y="308.5" width="76.7" height="16.5" rx="4" fill="#E0E7FF" stroke="#A5B4FC" stroke-width="1"/>
+  <text x="78.4" y="319.9" text-anchor="middle" font-size="8.3" font-weight="700" fill="#3730A3">精确架构模拟权重</text>
+  <rect x="212.0" y="294.5" width="87.8" height="26.0" rx="2" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <text x="255.9" y="311.0" text-anchor="middle" font-size="9.0" font-weight="700" fill="#FFFFFF">9.34ms</text>
+  <rect x="299.8" y="294.5" width="28.8" height="26.0" rx="2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <text x="334.6" y="311.5" font-size="10" font-weight="700" fill="#0F172A">12.40 ms</text>
+  <text x="212" y="340.5" class="small">ViT 0% · Prefix 75% · Action 25% | 冷启动 20.7s | 33ms抖动 218μs</text>
+  <line x1="40" y1="391.0" x2="666" y2="391.0" stroke="#E2E8F0" stroke-dasharray="4 4"/>
+  <text x="40" y="417.0" font-size="11.5" font-weight="700" fill="#0F172A">gr00t (N1.7)</text>
+  <rect x="40.0" y="425.0" width="91.4" height="16.5" rx="4" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
+  <text x="85.7" y="436.4" text-anchor="middle" font-size="8.3" font-weight="700" fill="#92400E">混合(真主干+模拟头)</text>
+  <rect x="212.0" y="411.0" width="104.2" height="26.0" rx="2" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <text x="264.1" y="427.5" text-anchor="middle" font-size="9.0" font-weight="700" fill="#FFFFFF">11.08ms</text>
+  <rect x="316.2" y="411.0" width="77.2" height="26.0" rx="2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <text x="354.8" y="427.5" text-anchor="middle" font-size="9.0" font-weight="700" fill="#FFFFFF">8.21ms</text>
+  <text x="399.4" y="428.0" font-size="10" font-weight="700" fill="#0F172A">19.30 ms</text>
+  <text x="212" y="457.0" class="small">ViT 0% · Prefix 57% · Action 43% | 冷启动 9.4s | 33ms抖动 225μs</text>
+  <line x1="40" y1="507.5" x2="666" y2="507.5" stroke="#E2E8F0" stroke-dasharray="4 4"/>
+  <text x="40" y="533.5" font-size="11.5" font-weight="700" fill="#0F172A">pi-0.5</text>
+  <rect x="40.0" y="541.5" width="76.7" height="16.5" rx="4" fill="#E0E7FF" stroke="#A5B4FC" stroke-width="1"/>
+  <text x="78.4" y="552.9" text-anchor="middle" font-size="8.3" font-weight="700" fill="#3730A3">精确架构模拟权重</text>
+  <rect x="212.0" y="527.5" width="148.6" height="26.0" rx="2" fill="#2563EB" stroke="#FFFFFF" stroke-width="1"/>
+  <text x="286.3" y="544.0" text-anchor="middle" font-size="9.0" font-weight="700" fill="#FFFFFF">15.81ms</text>
+  <rect x="360.7" y="527.5" width="114.2" height="26.0" rx="2" fill="#D97706" stroke="#FFFFFF" stroke-width="1"/>
+  <text x="417.8" y="544.0" text-anchor="middle" font-size="9.0" font-weight="700" fill="#FFFFFF">12.15ms</text>
+  <text x="480.9" y="544.5" font-size="10" font-weight="700" fill="#0F172A">27.97 ms</text>
+  <text x="212" y="573.5" class="small">ViT 0% · Prefix 57% · Action 43% | 冷启动 27.4s | 33ms抖动 141μs</text>
+  <rect x="696" y="82" width="658" height="594" rx="10" fill="#FFFFFF" stroke="#059669" stroke-width="1.5"/>
+  <text x="714" y="110" class="panel-hdr" style="fill: #059669;">B. 峰值显存占用（MiB）与稳态 cudaMalloc == 0 校验</text>
+  <rect x="714.0" y="125.0" width="11" height="11" rx="2" fill="#D97706"/>
+  <text x="731.0" y="134.0" class="small" fill="#0F172A">Stock IREE</text>
+  <rect x="805.0" y="125.0" width="11" height="11" rx="2" fill="#7C3AED"/>
+  <text x="822.0" y="134.0" class="small" fill="#0F172A">最强专有 SOTA</text>
+  <rect x="909.0" y="125.0" width="11" height="11" rx="2" fill="#2563EB"/>
+  <text x="926.0" y="134.0" class="small" fill="#0F172A">Laser Fair (PDL=OFF)</text>
+  <rect x="1058.0" y="125.0" width="11" height="11" rx="2" fill="#059669"/>
+  <text x="1075.0" y="134.0" class="small" fill="#0F172A">Laser Full (+PDL)</text>
+  <line x1="1189.6" y1="130.5" x2="1203.6" y2="130.5" stroke="#DC2626" stroke-width="2.4"/>
+  <text x="1206.6" y="134.0" class="small" fill="#0F172A">Laptop 24,463 MiB</text>
+  <line x1="882.0" y1="158" x2="882.0" y2="624" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="882.0" y="640" text-anchor="middle" class="small mono">0</text>
+  <line x1="981.5" y1="158" x2="981.5" y2="624" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="981.5" y="640" text-anchor="middle" class="small mono">10,000</text>
+  <line x1="1081.0" y1="158" x2="1081.0" y2="624" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1081.0" y="640" text-anchor="middle" class="small mono">20,000</text>
+  <line x1="1180.5" y1="158" x2="1180.5" y2="624" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1180.5" y="640" text-anchor="middle" class="small mono">30,000</text>
+  <line x1="1280.0" y1="158" x2="1280.0" y2="624" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1280.0" y="640" text-anchor="middle" class="small mono">40,000</text>
+  <text x="1081.0" y="659" text-anchor="middle" class="small">峰值显存占用 (MiB，越低越充裕)</text>
+  <line x1="1125.4" y1="158" x2="1125.4" y2="624" stroke="#DC2626" stroke-width="1.8" stroke-dasharray="6 4"/>
+  <text x="1121.4" y="169" text-anchor="end" font-size="9.0" font-weight="700" fill="#DC2626">Laptop 24,463</text>
+  <line x1="1208.0" y1="158" x2="1208.0" y2="624" stroke="#64748B" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <text x="1204.0" y="181" text-anchor="end" font-size="9.0" font-weight="700" fill="#64748B">Desktop 32,768</text>
+  <text x="710" y="183.0" font-size="11.5" font-weight="700" fill="#0F172A">wall-oss-0.5</text>
+  <rect x="710.0" y="191.0" width="110.5" height="16.5" rx="4" fill="#DCFCE7" stroke="#86EFAC" stroke-width="1"/>
+  <text x="765.3" y="202.4" text-anchor="middle" font-size="8.3" font-weight="700" fill="#166534">malloc=0 | cos≥1.000</text>
+  <text x="874" y="185.3" text-anchor="end" class="small">Stock IREE</text>
+  <rect x="882" y="172.0" width="108.6" height="17.0" rx="3" fill="#D97706"/>
+  <text x="996.6" y="185.3" font-size="9.2" font-weight="500" fill="#475569">10,912.0 MiB</text>
+  <text x="874" y="207.3" text-anchor="end" class="small">xinfer</text>
+  <rect x="882" y="194.0" width="84.2" height="17.0" rx="3" fill="#7C3AED"/>
+  <text x="972.2" y="207.3" font-size="9.2" font-weight="500" fill="#475569">8,459.0 MiB</text>
+  <text x="874" y="229.3" text-anchor="end" class="small">Laser Fair</text>
+  <rect x="882" y="216.0" width="104.5" height="17.0" rx="3" fill="#2563EB"/>
+  <text x="992.5" y="229.3" font-size="9.2" font-weight="500" fill="#475569">10,499.6 MiB</text>
+  <text x="874" y="251.3" text-anchor="end" class="small">Laser Full</text>
+  <rect x="882" y="238.0" width="104.4" height="17.0" rx="3" fill="#059669"/>
+  <text x="992.4" y="251.3" font-size="9.2" font-weight="700" fill="#059669">10,493.6 MiB</text>
+  <line x1="710" y1="274.5" x2="1340" y2="274.5" stroke="#E2E8F0" stroke-dasharray="4 4"/>
+  <text x="710" y="299.5" font-size="11.5" font-weight="700" fill="#0F172A">wall-oss-1.0-nano</text>
+  <rect x="710.0" y="307.5" width="110.5" height="16.5" rx="4" fill="#DCFCE7" stroke="#86EFAC" stroke-width="1"/>
+  <text x="765.3" y="318.9" text-anchor="middle" font-size="8.3" font-weight="700" fill="#166534">malloc=0 | cos≥0.995</text>
+  <text x="874" y="301.8" text-anchor="end" class="small">Stock IREE</text>
+  <rect x="882" y="288.5" width="48.1" height="17.0" rx="3" fill="#D97706"/>
+  <text x="936.1" y="301.8" font-size="9.2" font-weight="500" fill="#475569">4,831.0 MiB</text>
+  <text x="874" y="323.8" text-anchor="end" class="small">xinfer</text>
+  <rect x="882" y="310.5" width="51.9" height="17.0" rx="3" fill="#7C3AED"/>
+  <text x="939.9" y="323.8" font-size="9.2" font-weight="500" fill="#475569">5,213.3 MiB</text>
+  <text x="874" y="345.8" text-anchor="end" class="small">Laser Fair</text>
+  <rect x="882" y="332.5" width="33.4" height="17.0" rx="3" fill="#2563EB"/>
+  <text x="921.4" y="345.8" font-size="9.2" font-weight="500" fill="#475569">3,353.6 MiB</text>
+  <text x="874" y="367.8" text-anchor="end" class="small">Laser Full</text>
+  <rect x="882" y="354.5" width="33.3" height="17.0" rx="3" fill="#059669"/>
+  <text x="921.3" y="367.8" font-size="9.2" font-weight="700" fill="#059669">3,349.6 MiB</text>
+  <line x1="710" y1="391.0" x2="1340" y2="391.0" stroke="#E2E8F0" stroke-dasharray="4 4"/>
+  <text x="710" y="416.0" font-size="11.5" font-weight="700" fill="#0F172A">gr00t (N1.7)</text>
+  <rect x="710.0" y="424.0" width="110.5" height="16.5" rx="4" fill="#DCFCE7" stroke="#86EFAC" stroke-width="1"/>
+  <text x="765.3" y="435.4" text-anchor="middle" font-size="8.3" font-weight="700" fill="#166534">malloc=0 | cos≥0.995</text>
+  <text x="874" y="418.3" text-anchor="end" class="small">Stock IREE</text>
+  <rect x="882" y="405.0" width="55.1" height="17.0" rx="3" fill="#D97706"/>
+  <text x="943.1" y="418.3" font-size="9.2" font-weight="500" fill="#475569">5,536.0 MiB</text>
+  <text x="874" y="440.3" text-anchor="end" class="small">FlashRT</text>
+  <rect x="882" y="427.0" width="75.9" height="17.0" rx="3" fill="#7C3AED"/>
+  <text x="963.9" y="440.3" font-size="9.2" font-weight="500" fill="#475569">7,629.2 MiB</text>
+  <text x="874" y="462.3" text-anchor="end" class="small">Laser Fair</text>
+  <rect x="882" y="449.0" width="66.3" height="17.0" rx="3" fill="#2563EB"/>
+  <text x="954.3" y="462.3" font-size="9.2" font-weight="500" fill="#475569">6,661.6 MiB</text>
+  <text x="874" y="484.3" text-anchor="end" class="small">Laser Full</text>
+  <rect x="882" y="471.0" width="66.3" height="17.0" rx="3" fill="#059669"/>
+  <text x="954.3" y="484.3" font-size="9.2" font-weight="700" fill="#059669">6,661.6 MiB</text>
+  <line x1="710" y1="507.5" x2="1340" y2="507.5" stroke="#E2E8F0" stroke-dasharray="4 4"/>
+  <text x="710" y="532.5" font-size="11.5" font-weight="700" fill="#0F172A">pi-0.5</text>
+  <rect x="710.0" y="540.5" width="110.5" height="16.5" rx="4" fill="#DCFCE7" stroke="#86EFAC" stroke-width="1"/>
+  <text x="765.3" y="551.9" text-anchor="middle" font-size="8.3" font-weight="700" fill="#166534">malloc=0 | cos≥0.996</text>
+  <text x="874" y="534.8" text-anchor="end" class="small">Stock IREE</text>
+  <rect x="882" y="521.5" width="95.5" height="17.0" rx="3" fill="#D97706"/>
+  <text x="983.5" y="534.8" font-size="9.2" font-weight="500" fill="#475569">9,600.0 MiB</text>
+  <text x="874" y="556.8" text-anchor="end" class="small">FlashRT</text>
+  <rect x="882" y="543.5" width="37.8" height="17.0" rx="3" fill="#7C3AED"/>
+  <text x="925.8" y="556.8" font-size="9.2" font-weight="500" fill="#475569">3,801.6 MiB</text>
+  <text x="874" y="578.8" text-anchor="end" class="small">Laser Fair</text>
+  <rect x="882" y="565.5" width="50.5" height="17.0" rx="3" fill="#2563EB"/>
+  <text x="938.5" y="578.8" font-size="9.2" font-weight="500" fill="#475569">5,073.6 MiB</text>
+  <text x="874" y="600.8" text-anchor="end" class="small">Laser Full</text>
+  <rect x="882" y="587.5" width="50.5" height="17.0" rx="3" fill="#059669"/>
+  <text x="938.5" y="600.8" font-size="9.2" font-weight="700" fill="#059669">5,077.6 MiB</text>
+  <rect x="26" y="690" width="1328" height="34" rx="7" fill="#ECFDF5" stroke="#6EE7B7"/>
+  <text x="690" y="711" text-anchor="middle" font-size="11" font-weight="700" fill="#065F46">运行时内存与数值双保险：steady_state_malloc_count == 0 (全 4 模型验证通过) · 静态分桶零重捕获 · Stage-2 余弦相似度 ≥ 0.9951</text>
+</svg>

@@ -1,0 +1,30 @@
+{
+  "gpu_name": "NVIDIA GeForce RTX 5090 Laptop GPU",
+  "compute_capability": "12.0",
+  "sm_count": 82,
+  "l2_cache_bytes": 67108864,
+  "results": [
+    {"N": 1, "pure_pdl_off_ms": 0.008958, "pure_pdl_on_ms": 0.006274, "action_128k_pdl_off_ms": 0.005853, "action_128k_pdl_on_ms": 0.005774, "vlm_3200k_pdl_off_ms": 0.006901, "vlm_3200k_pdl_on_ms": 0.006624},
+    {"N": 10, "pure_pdl_off_ms": 0.009210, "pure_pdl_on_ms": 0.009946, "action_128k_pdl_off_ms": 0.012072, "action_128k_pdl_on_ms": 0.011323, "vlm_3200k_pdl_off_ms": 0.024973, "vlm_3200k_pdl_on_ms": 0.024686},
+    {"N": 50, "pure_pdl_off_ms": 0.041326, "pure_pdl_on_ms": 0.022566, "action_128k_pdl_off_ms": 0.067339, "action_128k_pdl_on_ms": 0.032957, "vlm_3200k_pdl_off_ms": 0.124693, "vlm_3200k_pdl_on_ms": 0.108288},
+    {"N": 100, "pure_pdl_off_ms": 0.078987, "pure_pdl_on_ms": 0.041272, "action_128k_pdl_off_ms": 0.113963, "action_128k_pdl_on_ms": 0.064285, "vlm_3200k_pdl_off_ms": 0.245986, "vlm_3200k_pdl_on_ms": 0.219542},
+    {"N": 250, "pure_pdl_off_ms": 0.191334, "pure_pdl_on_ms": 0.100563, "action_128k_pdl_off_ms": 0.271114, "action_128k_pdl_on_ms": 0.156056, "vlm_3200k_pdl_off_ms": 0.609744, "vlm_3200k_pdl_on_ms": 0.526827},
+    {"N": 500, "pure_pdl_off_ms": 0.404208, "pure_pdl_on_ms": 0.201006, "action_128k_pdl_off_ms": 0.552003, "action_128k_pdl_on_ms": 0.310110, "vlm_3200k_pdl_off_ms": 1.218981, "vlm_3200k_pdl_on_ms": 1.099075},
+    {"N": 800, "pure_pdl_off_ms": 0.626480, "pure_pdl_on_ms": 0.310160, "action_128k_pdl_off_ms": 0.874026, "action_128k_pdl_on_ms": 0.489581, "vlm_3200k_pdl_off_ms": 1.992320, "vlm_3200k_pdl_on_ms": 1.769480},
+    {"N": 1000, "pure_pdl_off_ms": 0.737248, "pure_pdl_on_ms": 0.388192, "action_128k_pdl_off_ms": 1.072600, "action_128k_pdl_on_ms": 0.610965, "vlm_3200k_pdl_off_ms": 2.519296, "vlm_3200k_pdl_on_ms": 2.203893},
+    {"N": 2000, "pure_pdl_off_ms": 1.369379, "pure_pdl_on_ms": 0.727539, "action_128k_pdl_off_ms": 1.979894, "action_128k_pdl_on_ms": 1.151824, "vlm_3200k_pdl_off_ms": 4.639626, "vlm_3200k_pdl_on_ms": 4.096650},
+    {"N": 5000, "pure_pdl_off_ms": 3.262483, "pure_pdl_on_ms": 1.804134, "action_128k_pdl_off_ms": 5.294800, "action_128k_pdl_on_ms": 2.852387, "vlm_3200k_pdl_off_ms": 11.524166, "vlm_3200k_pdl_on_ms": 10.043904},
+    {"N": 10000, "pure_pdl_off_ms": 6.599783, "pure_pdl_on_ms": 3.570989, "action_128k_pdl_off_ms": 9.401936, "action_128k_pdl_on_ms": 5.661271, "vlm_3200k_pdl_off_ms": 23.650323, "vlm_3200k_pdl_on_ms": 20.076912}
+  ],
+  "derived": {
+    "pure_pdl_off_us_per_node": 0.652166,
+    "pure_pdl_on_us_per_node": 0.354735,
+    "action_128k_pdl_off_us_per_node": 0.931572,
+    "action_128k_pdl_on_us_per_node": 0.563280,
+    "vlm_3200k_pdl_off_us_per_node": 2.361194,
+    "vlm_3200k_pdl_on_us_per_node": 1.997667,
+    "sweet_spot_min_nodes": 300,
+    "sweet_spot_max_nodes": 1200,
+    "knee_threshold_nodes": 1500
+  }
+}
