@@ -60,3 +60,13 @@ set_target_properties(bench_dispatch_knee PROPERTIES
   LINKER_LANGUAGE CXX
   RUNTIME_OUTPUT_DIRECTORY "${_LASER_TEST_OUT}"
 )
+
+add_executable(bench_kernel_candidates bench_kernel_candidates.cpp)
+target_include_directories(bench_kernel_candidates PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../include" "${CUDAToolkit_INCLUDE_DIRS}")
+target_link_libraries(bench_kernel_candidates PRIVATE laser_hal_sm120 CUDA::cudart CUDA::cuda_driver)
+target_compile_options(bench_kernel_candidates PRIVATE -O3 -Wall -Wextra)
+set_target_properties(bench_kernel_candidates PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY "${_LASER_TEST_OUT}"
+  BUILD_RPATH "${_LASER_ARCHIVE_OUT};$ORIGIN;$ORIGIN/../.."
+  INSTALL_RPATH "${_LASER_ARCHIVE_OUT};$ORIGIN;$ORIGIN/../..")

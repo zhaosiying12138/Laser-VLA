@@ -160,7 +160,12 @@ def _lease(reason: str, *, build: bool, coord_dir: Path, deadline: float) -> Ite
             (coord_dir / 'zcode_heavy.lock').open('a') as peer:
         while True:
             try:
-                fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                timeout = max(0.0, deadline - time.monotonic())
+                local = subprocess.run(['flock', '-x', '-w', f'{timeout:.3f}',
+                                        str(guard.fileno())], pass_fds=(guard.fileno(),))
+                if local.returncode == 1:
+                    raise TimeoutError('Laser work queue is busy')
+                local.check_returncode()
                 # Queue behind the current work unit instead of racing a chain
                 # of short jobs with status polling. flock inherits our open
                 # file description, so its lock lasts until this block exits.
