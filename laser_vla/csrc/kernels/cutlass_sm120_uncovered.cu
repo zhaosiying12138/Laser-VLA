@@ -6,6 +6,7 @@
 #include <cuda_bf16.h>
 #include <cuda_fp8.h>
 #include <cuda_runtime.h>
+#include <math_constants.h>
 
 #include <algorithm>
 #include <cmath>
@@ -169,7 +170,7 @@ __device__ __forceinline__ uint8_t encode_e2m1_sm120(float v) {
 
 __device__ __forceinline__ uint8_t encode_ue4m3_ceil_sm120(float v) {
   if (v <= 0.0f) return 0;
-  if (v > 240.0f) return 0xFE;
+  if (v >= 448.0f) return 0x7Eu;
   const uint32_t bits = __float_as_uint(v);
   const int float_exp = static_cast<int>((bits >> 23) & 0xFF) - 127;
   const uint32_t frac = bits & 0x7FFFFFu;
@@ -180,12 +181,12 @@ __device__ __forceinline__ uint8_t encode_ue4m3_ceil_sm120(float v) {
     if (m < 1) m = 1;
     return static_cast<uint8_t>(m);
   }
-  if (ue_exp >= 15) return 0xFE;
+  if (ue_exp > 15) return 0x7Eu;
   int m = static_cast<int>(frac >> 20);
   if (frac & 0xFFFFFu) ++m;
   if (m >= 8) { m = 0; ++ue_exp; }
-  if (ue_exp >= 15) return 0xFE;
-  return static_cast<uint8_t>((ue_exp << 3) | m);
+  if (ue_exp > 15) return 0x7Eu;
+  return static_cast<uint8_t>(min(126, (ue_exp << 3) | m));
 }
 
 __device__ __forceinline__ float decode_ue4m3_sm120(uint8_t v) {
@@ -1847,6 +1848,38 @@ __global__ void cutlass_sm120_gemm_rmsnorm_quantize_row_kernel(
 // ============================================================================
 // (d) SM120a Block-Scaled NVFP4 (1x16 E2M1 + UE4M3) CuTe TensorCore GEMM
 // ============================================================================
+// During parameter initialization, minimize error over neighboring *stored*
+// E4M3 scales. The ceiling scale is always included. Smaller values allow
+// bounded clipping of isolated outliers, larger ones can move the block away
+// from a poorly placed codebook transition. Unquantized values never leave
+// the registers and this search is not repeated on dynamic activations.
+__device__ __forceinline__ uint8_t refine_weight_scale(
+    const float (&v)[8], uint8_t initial) {
+  float best = CUDART_INF_F;
+  int selected = initial;
+  // One FP8 exponent interval above, half an interval below the ceiling.
+#pragma unroll 1
+  for (int delta = -4; delta <= 8; ++delta) {
+    const int code = max(1, min(126, static_cast<int>(initial) + delta));
+    const float scale = decode_ue4m3_sm120(static_cast<uint8_t>(code));
+    const float inv = __frcp_rn(scale);
+    float error = 0;
+#pragma unroll
+    for (int j = 0; j < 8; ++j) {
+      const float a = fabsf(v[j]);
+      const float t = a * inv;
+      const float q = t < 0.25f ? 0.f : t < 0.75f ? 0.5f : t < 1.25f ? 1.f
+                    : t < 1.75f ? 1.5f : t < 2.5f ? 2.f : t < 3.5f ? 3.f
+                    : t < 5.f ? 4.f : 6.f;
+      float residual = fmaf(q, scale, -a);
+      error = fmaf(residual, residual, error);
+    }
+    error += __shfl_xor_sync(0xffffffffu, error, 1);
+    if (error < best) { best = error; selected = code; }
+  }
+  return static_cast<uint8_t>(selected);
+}
+
 __global__ void __launch_bounds__(256) quantize_nvfp4_1x16_vec_kernel(
     const __nv_bfloat16* __restrict__ src,
     uint8_t* __restrict__ dst_fp4,
@@ -1854,7 +1887,7 @@ __global__ void __launch_bounds__(256) quantize_nvfp4_1x16_vec_kernel(
     int64_t M,
     int64_t K,
     float inv_global_scale,
-    int sf_layout) {
+    int sf_layout, bool is_weight) {
 #if __CUDA_ARCH__ >= 900
   cudaGridDependencySynchronize();
 #endif
@@ -1888,7 +1921,8 @@ __global__ void __launch_bounds__(256) quantize_nvfp4_1x16_vec_kernel(
   }
 
   local_max = fmaxf(local_max, __shfl_xor_sync(0xffffffffu, local_max, 1));
-  const uint8_t ue4m3 = encode_ue4m3_ceil_sm120(fmaxf(local_max / 6.0f, 1e-6f));
+  uint8_t ue4m3 = encode_ue4m3_ceil_sm120(fmaxf(local_max / 6.0f, 1e-6f));
+  if (is_weight) ue4m3 = refine_weight_scale(vals, ue4m3);
   const float inv_scale = 1.0f / fmaxf(decode_ue4m3_sm120(ue4m3), 1e-8f);
 
   if (live) {
@@ -2595,7 +2629,7 @@ cudaError_t launch_cutlass_sm120_nvfp4_gemm(
           static_cast<const __nv_bfloat16*>(a_ptr),
           static_cast<uint8_t*>(out_ptr),
           static_cast<uint8_t*>(out_sf_ptr),
-          M, K, inv_gs, meta.sf_layout);
+          M, K, inv_gs, meta.sf_layout, meta.op_kind == 1);
     }
     const int64_t num_k_blks = (K + 15) / 16;
     const int64_t total_blks = M * num_k_blks;

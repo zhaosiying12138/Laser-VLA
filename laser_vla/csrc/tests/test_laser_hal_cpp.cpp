@@ -6432,6 +6432,52 @@ void test_cuda_compensated_bf16() {
   for (void* p : {dx, dr, dg, db, da, dl, ds, dw, dbias, dy}) cudaFree(p);
 }
 
+void test_cuda_weight_scale_search() {
+  constexpr int M = 19, K = 256;
+  const int blocks = M * K / 16;
+  std::vector<uint16_t> src(M * K);
+  for (int i = 0; i < M * K; ++i) {
+    const float amplitude = std::ldexp(1.f, (i / 16) % 9 - 10);
+    src[i] = f32_to_bf16(amplitude * std::sin(0.191f * i) * (i % 37 == 0 ? 3.5f : 1.f));
+  }
+  void *x = nullptr, *q = nullptr, *s = nullptr;
+  EXPECT_EQ(cudaMalloc(&x, M * K * 2), cudaSuccess);
+  EXPECT_EQ(cudaMalloc(&q, M * K / 2), cudaSuccess);
+  EXPECT_EQ(cudaMalloc(&s, blocks), cudaSuccess);
+  EXPECT_EQ(cudaMemcpy(x, src.data(), src.size() * 2, cudaMemcpyHostToDevice), cudaSuccess);
+  std::vector<uint8_t> bytes(M * K / 2), scales(blocks);
+  std::vector<double> base(blocks);
+  int wins = 0;
+  for (int search : {0, 1}) {
+    LaserKernelShapeMetaC meta{};
+    laser_kernel_shape_meta_init(&meta);
+    meta.M = M; meta.N = 0; meta.K = K;
+    meta.op_kind = search; meta.sf_layout = LASER_SF_LINEAR; meta.global_scale = 0.0625f;
+    uint64_t ins[] = {reinterpret_cast<uint64_t>(x)};
+    uint64_t outs[] = {reinterpret_cast<uint64_t>(q), reinterpret_cast<uint64_t>(s)};
+    EXPECT_EQ(laser_hal_dispatch_sm120("laser_nvfp4_epilogue_gemm_sm120", ins, 1, outs, 2, &meta, 0), LASER_STATUS_OK);
+    EXPECT_EQ(cudaMemcpy(bytes.data(), q, bytes.size(), cudaMemcpyDeviceToHost), cudaSuccess);
+    EXPECT_EQ(cudaMemcpy(scales.data(), s, scales.size(), cudaMemcpyDeviceToHost), cudaSuccess);
+    for (int g = 0; g < blocks; ++g) {
+      int e = scales[g] >> 3, m = scales[g] & 7;
+      float scale = meta.global_scale * (e == 0 ? m / 512.f : std::ldexp(1.f + m / 8.f, e - 7));
+      double err = 0;
+      for (int j = 0; j < 16; ++j) {
+        int i = g * 16 + j, code = (bytes[i / 2] >> (4 * (i & 1))) & 15;
+        const float table[] = {0.f, .5f, 1.f, 1.5f, 2.f, 3.f, 4.f, 6.f};
+        double diff = bf16_to_f32(src[i]) - (code >= 8 ? -scale : scale) * table[code & 7];
+        err += diff * diff;
+      }
+      if (search) {
+        EXPECT_TRUE(err <= base[g] + 1e-9);
+        if (err < base[g]) ++wins;
+      } else base[g] = err;
+    }
+  }
+  EXPECT_TRUE(wins > 0);
+  cudaFree(x); cudaFree(q); cudaFree(s);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -6459,6 +6505,7 @@ int main(int argc, char** argv) {
     test_cuda_broadcast_column();
     test_cuda_chunk_workspace_reuse();
     test_cuda_compensated_bf16();
+    test_cuda_weight_scale_search();
     test_cuda_mirrored_ring_buffer();
     test_cuda_zero_copy_channel();
     test_cuda_static_arenas_and_hal_runtime();
