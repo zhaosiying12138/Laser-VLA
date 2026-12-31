@@ -2945,21 +2945,8 @@ cudaError_t launch_cutlass_sm120_uncovered_gemm(
         M, N, K, meta.alpha, meta.eps, meta.mxfp8_inputs, meta.sf_layout, meta.has_bias);
   }
 
-  if (meta.precision_mode == LASER_PRECISION_MXFP8 && meta.mxfp8_inputs != 0 &&
-      M >= 1 && M <= 64 && sfa_ptr != nullptr && sfb_ptr != nullptr &&
-      meta.quantize_out == 0 && meta.dtype_out != LASER_DTYPE_FP32 &&
-      meta.epilogue != LASER_EPILOGUE_RMSNORM) {
-    const float alpha_v = (meta.alpha != 0.0f) ? meta.alpha : 1.0f;
-    if (laser_curated_w8a8_skinny_sm120(
-            a_ptr, b_ptr, sfa_ptr, sfb_ptr,
-            (meta.has_bias ? bias_ptr : nullptr),
-            (meta.has_residual ? residual_or_norm_w_ptr : nullptr),
-            out_ptr, M, N, K, alpha_v, meta.sf_layout, meta.epilogue,
-            meta.use_pdl, static_cast<void*>(stream)) == cudaSuccess) {
-      return cudaSuccess;
-    }
-  }
-
+  // An explicit W8A8 skinny command has its own ABI and cost. Ordinary MX
+  // projections must not silently re-enter it based on the row count.
   if (try_cublaslt_matmul_sm120(
           a_ptr, b_ptr, sfa_ptr, sfb_ptr, bias_ptr, residual_or_norm_w_ptr,
           out_ptr, meta, stream)) {

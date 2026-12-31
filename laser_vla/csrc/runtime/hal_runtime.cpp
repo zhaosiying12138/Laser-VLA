@@ -1,4 +1,5 @@
 #include "laser_compensated.h"
+#include "laser_vendor_gemm.h"
 #include "laser_curated_sm120.h"
 #include "laser_fused_ops.h"
 #include "laser_generic_ops.h"
@@ -759,7 +760,17 @@ void dispatch_sm120_kernel(
 
   cudaError_t err = cudaSuccess;
   const char* effective_hit = kernel_id.c_str();
-  if (kernel_id == "laser_pair_norm_sm120") {
+  if (kernel_id == "cublaslt_bf16_tc") {
+    const size_t bound = 2 + (meta.has_bias != 0) + (meta.has_residual != 0);
+    if (inputs.size() != bound || outputs.size() != 1 ||
+        meta.precision_mode != LASER_PRECISION_BF16 || meta.mxfp8_inputs != 0)
+      throw std::invalid_argument("invalid cuBLASLt BF16 tensor bindings");
+    const void* bias = meta.has_bias ? get_in(2) : nullptr;
+    const void* residual = meta.has_residual ? get_in(bound - 1) : nullptr;
+    if (!launch_vendor_matmul_sm120(get_in(0), get_in(1), nullptr, nullptr,
+                                    bias, residual, get_out(0), meta, stream))
+      err = cudaErrorNotSupported;
+  } else if (kernel_id == "laser_pair_norm_sm120") {
     const size_t r = meta.has_residual ? 1 : 0;
     if (inputs.size() != 3 + r || outputs.size() != 2 + r)
       throw std::invalid_argument("invalid compensated normalization bindings");
@@ -1139,7 +1150,7 @@ void dispatch_sm120_kernel(
               gemm_meta.M, gemm_meta.N, gemm_meta.K, static_cast<int>(gemm_meta.dims[0]),
               gemm_meta.epilogue, gemm_meta.quantize_out, LASER_SF_NK_TILE256,
               gemm_meta.use_pdl, stream));
-        } else if (gemm_meta.precision_mode == LASER_PRECISION_MXFP8 &&
+        } else if (kernel_id == "laser_curated_w8a8_skinny_sm120" &&
             gemm_meta.mxfp8_inputs != 0 &&
             gemm_meta.quantize_out == 0 &&
             gemm_meta.dtype_out != LASER_DTYPE_FP32 &&
@@ -1169,57 +1180,9 @@ void dispatch_sm120_kernel(
           (gemm_meta.has_residual != 0 || gemm_meta.epilogue == LASER_EPILOGUE_RMSNORM);
       const void* bias_p = has_bias_f ? get_in(2) : nullptr;
       const void* res_p = has_res_f ? get_in(2u + (has_bias_f ? 1u : 0u)) : nullptr;
-      const float alpha_v = (gemm_meta.alpha != 0.0f) ? gemm_meta.alpha : 1.0f;
-      const bool bf16_epi_ok =
-          (gemm_meta.epilogue == LASER_EPILOGUE_NONE ||
-           gemm_meta.epilogue == LASER_EPILOGUE_RESIDUAL_ADD);
-      const bool bf16_skinny_aligned =
-          ((reinterpret_cast<uintptr_t>(get_in(0)) & 15) == 0) &&
-          ((reinterpret_cast<uintptr_t>(get_in(1)) & 15) == 0) &&
-          ((reinterpret_cast<uintptr_t>(get_out(0)) & 3) == 0) &&
-          (bias_p == nullptr || (reinterpret_cast<uintptr_t>(bias_p) & 3) == 0) &&
-          (res_p == nullptr || (reinterpret_cast<uintptr_t>(res_p) & 3) == 0);
-      if (gemm_meta.quantize_out == 0 && gemm_meta.dtype_out != LASER_DTYPE_FP32 &&
-          gemm_meta.M >= 1 && gemm_meta.M <= 32 &&
-          gemm_meta.N >= 32 && gemm_meta.N <= 16384 &&
-          gemm_meta.K >= 128 && gemm_meta.K <= 4096 &&
-          (gemm_meta.N & 31) == 0 && (gemm_meta.K & 127) == 0 &&
-          bf16_epi_ok && bf16_skinny_aligned) {
-        effective_hit = "laser_curated_bf16_skinny_sm120";
-        err = launch_curated_bf16_skinny_sm120(
-            get_in(0), get_in(1), bias_p, res_p, get_out(0),
-            gemm_meta.M, gemm_meta.N, gemm_meta.K, alpha_v, gemm_meta.use_pdl, stream);
-      } else if (gemm_meta.quantize_out == 0 && gemm_meta.dtype_out != LASER_DTYPE_FP32 &&
-                 gemm_meta.M >= 1 && gemm_meta.M <= 32 &&
-                 (gemm_meta.epilogue == LASER_EPILOGUE_SWIGLU || gemm_meta.epilogue == LASER_EPILOGUE_GEGLU) &&
-                 (gemm_meta.N & 63) == 0 && (gemm_meta.K & 255) == 0 &&
-                 bf16_skinny_aligned && gemm_meta.has_residual == 0) {
-        effective_hit = "laser_curated_bf16_skinny_sm120";
-        LaserSkinnyFusedEpilogueC fdesc{};
-        fdesc.precision_mode = LASER_PRECISION_BF16;
-        fdesc.epilogue = gemm_meta.epilogue;
-        fdesc.has_bias = has_bias_f ? 1 : 0;
-        fdesc.alpha = alpha_v;
-        fdesc.bias = bias_p;
-        fdesc.out = get_out(0);
-        err = launch_curated_skinny_fused_sm120(
-            get_in(0), get_in(1), nullptr, nullptr,
-            gemm_meta.M, gemm_meta.N, gemm_meta.K, fdesc, gemm_meta.use_pdl, stream);
-      } else if (gemm_meta.quantize_out == 0 && gemm_meta.dtype_out != LASER_DTYPE_FP32 &&
-                 gemm_meta.M > 64 &&
-                 (gemm_meta.epilogue == LASER_EPILOGUE_SWIGLU || gemm_meta.epilogue == LASER_EPILOGUE_GEGLU) &&
-                 (gemm_meta.N & 63) == 0 && (gemm_meta.K & 31) == 0 &&
-                 std::fabs(alpha_v - 1.0f) < 1e-6f && gemm_meta.has_residual == 0) {
-        effective_hit = "laser_tma_streamk_glu_bf16_sm120";
-        err = static_cast<cudaError_t>(laser_curated_tma_streamk_glu_bf16_sm120(
-            get_in(0), get_in(1), bias_p, get_out(0),
-            gemm_meta.M, gemm_meta.N / 2, gemm_meta.K,
-            gemm_meta.epilogue, gemm_meta.use_pdl, stream));
-      } else {
-        err = launch_cutlass_sm120_uncovered_gemm(
+      err = launch_cutlass_sm120_uncovered_gemm(
             get_in(0), get_in(1), nullptr, nullptr, bias_p, res_p,
             get_out(0), get_out(1), gemm_meta, stream);
-      }
     }
   } else if (kernel_id == "laser_gated_deltanet_rec_sm120") {
     if (inputs.size() < 3 || outputs.empty()) {
@@ -1500,44 +1463,10 @@ void dispatch_sm120_kernel(
     } else {
     const void* bias_p = hb ? get_in(3) : nullptr;
     const void* res_p = (meta.has_residual != 0) ? get_in(hb ? 4 : 3) : nullptr;
-    const bool skinny_epi_ok =
-        (meta.epilogue == LASER_EPILOGUE_NONE ||
-         meta.epilogue == LASER_EPILOGUE_RESIDUAL_ADD ||
-         meta.epilogue == LASER_EPILOGUE_GELU ||
-         meta.epilogue == LASER_EPILOGUE_SILU);
-    const bool aligned_fast_ptrs =
-        ((reinterpret_cast<uintptr_t>(get_in(0)) & 15) == 0) &&
-        ((reinterpret_cast<uintptr_t>(get_in(1)) & 15) == 0) &&
-        ((reinterpret_cast<uintptr_t>(get_out(0)) & 3) == 0) &&
-        (bias_p == nullptr || (reinterpret_cast<uintptr_t>(bias_p) & 3) == 0) &&
-        (res_p == nullptr || (reinterpret_cast<uintptr_t>(res_p) & 3) == 0);
-    const bool can_skinny_w4 =
-        (meta.dtype_out != LASER_DTYPE_FP32 &&
-         meta.M >= 1 && skinny_epi_ok && aligned_fast_ptrs &&
-         (meta.N & 31) == 0 && (meta.K & 127) == 0);
-    const bool prefer_m16_w4a16 =
-        (!can_skinny_w4 && meta.M > 8 && meta.M <= 64 &&
-         meta.N >= 64 && meta.K >= 256 && (meta.K & 63) == 0 && (meta.N & 15) == 0 &&
-         skinny_epi_ok &&
-         ((reinterpret_cast<uintptr_t>(get_in(0)) & 15) == 0) &&
-         ((reinterpret_cast<uintptr_t>(get_in(1)) & 15) == 0));
-    if (prefer_m16_w4a16) {
-      KernelShapeMeta gemm_meta = meta;
-      gemm_meta.precision_mode = LASER_PRECISION_NVFP4;
-      gemm_meta.mxfp8_inputs = 0;
-      gemm_meta.block_size = 16;
-      gemm_meta.alpha = alpha_v;
-      gemm_meta.global_scale = gs_v;
-      effective_hit = "laser_nvfp4_epilogue_gemm_sm120";
-      err = launch_cutlass_sm120_uncovered_gemm(
-          get_in(0), get_in(1), nullptr, get_in(2), bias_p, res_p,
-          get_out(0), nullptr, gemm_meta, stream);
-    } else {
-      err = launch_curated_w4a16_skinny_epi_sm120(
+    err = launch_curated_w4a16_skinny_epi_sm120(
           get_in(0), get_in(1), get_in(2), bias_p, res_p, get_out(0),
           meta.M, meta.N, meta.K, alpha_v * gs_v,
           meta.sf_layout, meta.epilogue, meta.use_pdl, stream);
-    }
     }
   } else if (kernel_id == "laser_curated_w8a16_skinny_sm120") {
     const bool hb = (meta.has_bias != 0);
@@ -1604,44 +1533,10 @@ void dispatch_sm120_kernel(
     } else {
     const void* bias_p = hb ? get_in(3) : nullptr;
     const void* res_p = (meta.has_residual != 0) ? get_in(hb ? 4 : 3) : nullptr;
-    const bool skinny_epi_ok =
-        (meta.epilogue == LASER_EPILOGUE_NONE ||
-         meta.epilogue == LASER_EPILOGUE_RESIDUAL_ADD ||
-         meta.epilogue == LASER_EPILOGUE_GELU ||
-         meta.epilogue == LASER_EPILOGUE_SILU);
-    const bool aligned_fast_ptrs =
-        ((reinterpret_cast<uintptr_t>(get_in(0)) & 15) == 0) &&
-        ((reinterpret_cast<uintptr_t>(get_in(1)) & 15) == 0) &&
-        ((reinterpret_cast<uintptr_t>(get_out(0)) & 3) == 0) &&
-        (bias_p == nullptr || (reinterpret_cast<uintptr_t>(bias_p) & 3) == 0) &&
-        (res_p == nullptr || (reinterpret_cast<uintptr_t>(res_p) & 3) == 0);
-    const bool can_skinny_w8 =
-        (meta.dtype_out != LASER_DTYPE_FP32 &&
-         w_fmt == LASER_W8_FMT_MXFP8 && meta.M >= 1 &&
-         skinny_epi_ok && aligned_fast_ptrs &&
-         (meta.N & 31) == 0 && (meta.K & 127) == 0);
-    const bool prefer_m16_w8a16 =
-        (!can_skinny_w8 && w_fmt == LASER_W8_FMT_MXFP8 && meta.M > 8 && meta.M <= 64 &&
-         meta.N >= 64 && meta.K >= 256 && (meta.K & 63) == 0 && (meta.N & 15) == 0 &&
-         skinny_epi_ok &&
-         ((reinterpret_cast<uintptr_t>(get_in(0)) & 15) == 0) &&
-         ((reinterpret_cast<uintptr_t>(get_in(1)) & 15) == 0));
-    if (prefer_m16_w8a16) {
-      KernelShapeMeta gemm_meta = meta;
-      gemm_meta.precision_mode = LASER_PRECISION_MXFP8;
-      gemm_meta.mxfp8_inputs = 0;
-      gemm_meta.block_size = 32;
-      if (gemm_meta.alpha == 0.0f) gemm_meta.alpha = 1.0f;
-      effective_hit = "laser_mxfp8_epilogue_gemm_sm120";
-      err = launch_cutlass_sm120_uncovered_gemm(
-          get_in(0), get_in(1), nullptr, get_in(2), bias_p, res_p,
-          get_out(0), nullptr, gemm_meta, stream);
-    } else {
-      err = launch_curated_w8a16_skinny_epi_sm120(
+    err = launch_curated_w8a16_skinny_epi_sm120(
           get_in(0), get_in(1), get_in(2), bias_p, res_p, get_out(0),
           meta.M, meta.N, meta.K, w_fmt, (meta.alpha != 0.0f ? meta.alpha : 1.0f),
           meta.sf_layout, meta.epilogue, meta.use_pdl, stream);
-    }
     }
   } else if (kernel_id == "laser_curated_bf16_skinny_sm120") {
     const bool hb = (meta.has_bias != 0);
@@ -1718,7 +1613,9 @@ void dispatch_sm120_kernel(
     const void* sfa_p = (is_bf16 || is_w_only) ? nullptr : get_in(2);
     const void* sfb_p = is_bf16 ? nullptr : (is_w_only ? get_in(2) : get_in(3));
     const size_t opt_base = is_bf16 ? 2u : (is_w_only ? 3u : 4u);
-    const float alpha_v = (meta.alpha != 0.0f) ? meta.alpha : 1.0f;
+    const float alpha_v = (meta.alpha != 0.0f ? meta.alpha : 1.0f) *
+        (meta.precision_mode == LASER_PRECISION_NVFP4 && meta.global_scale > 0.f
+             ? meta.global_scale : 1.f);
     const bool is_fused_skinny_epi =
         (meta.epilogue == LASER_EPILOGUE_SWIGLU || meta.epilogue == LASER_EPILOGUE_GEGLU ||
          meta.epilogue == LASER_EPILOGUE_RES_RMSNORM || meta.epilogue == LASER_EPILOGUE_RES_ADARMS ||
@@ -1779,18 +1676,8 @@ void dispatch_sm120_kernel(
     } else {
       const void* bias_p = hb ? get_in(opt_base) : nullptr;
       const void* res_p = (meta.has_residual != 0) ? get_in(opt_base + (hb ? 1u : 0u)) : nullptr;
-      const bool unit_alpha = (std::fabs(alpha_v - 1.0f) < 1e-6f);
-      const bool needs_uncovered_epi =
-          (meta.epilogue == LASER_EPILOGUE_GELU || meta.epilogue == LASER_EPILOGUE_SILU ||
-           meta.epilogue == LASER_EPILOGUE_RMSNORM || meta.dtype_out == LASER_DTYPE_FP32);
-      const bool defer_cublaslt_mx =
-          (meta.precision_mode == LASER_PRECISION_MXFP8 && !is_w_only && meta.M > 64 &&
-           inputs.size() >= 4 && sfa_p != nullptr && sfb_p != nullptr &&
-           unit_alpha && meta.epilogue != LASER_EPILOGUE_RMSNORM);
-      const bool defer_cublaslt_bf16 =
-          (is_bf16 && (meta.M > 32 || needs_uncovered_epi ||
-                       meta.N < 32 || meta.K < 128 || meta.K > 4096 ||
-                       (meta.N & 31) != 0 || (meta.K & 127) != 0));
+      const bool needs_uncovered_epi = meta.epilogue != LASER_EPILOGUE_NONE &&
+                                         meta.epilogue != LASER_EPILOGUE_RESIDUAL_ADD;
       if (meta.precision_mode == LASER_PRECISION_INT8 && is_w_only &&
           meta.dtype_out != LASER_DTYPE_FP32 &&
           (meta.epilogue == LASER_EPILOGUE_NONE || meta.epilogue == LASER_EPILOGUE_RESIDUAL_ADD ||
@@ -1804,22 +1691,8 @@ void dispatch_sm120_kernel(
             get_in(0), get_in(1), sfb_p, bias_p, res_p, get_out(0),
             meta.M, meta.N, meta.K, w_fmt, alpha_v, meta.sf_layout,
             meta.epilogue, meta.use_pdl, stream);
-      } else if (needs_uncovered_epi || defer_cublaslt_mx || defer_cublaslt_bf16) {
-        KernelShapeMeta gemm_meta = meta;
-        gemm_meta.alpha = alpha_v;
-        gemm_meta.mxfp8_inputs = (!is_bf16 && !is_w_only) ? 1 : 0;
-        gemm_meta.block_size = (meta.precision_mode == LASER_PRECISION_NVFP4) ? 16 : 32;
-        effective_hit = defer_cublaslt_mx
-            ? "laser_mxfp8_epilogue_gemm_sm120"
-            : "laser_cutlass_sm120_uncovered_gemm";
-        err = launch_cutlass_sm120_uncovered_gemm(
-            get_in(0), get_in(1), sfa_p, sfb_p, bias_p, res_p,
-            get_out(0), nullptr, gemm_meta, stream);
-      } else if (is_bf16 && meta.M <= 32) {
-        effective_hit = "laser_curated_bf16_skinny_sm120";
-        err = launch_curated_bf16_skinny_sm120(
-            get_in(0), get_in(1), bias_p, res_p, get_out(0),
-            meta.M, meta.N, meta.K, alpha_v, meta.use_pdl, stream);
+      } else if (needs_uncovered_epi || meta.dtype_out == LASER_DTYPE_FP32) {
+        throw std::invalid_argument("projection epilogue is incompatible with the selected kernel");
       } else if (kernel_id == "laser_curated_midm_gemm_sm120") {
         err = launch_curated_midm_gemm_sm120(
             get_in(0), get_in(1), sfa_p, sfb_p, bias_p, res_p,

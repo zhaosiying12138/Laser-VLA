@@ -1289,7 +1289,8 @@ bool try_m16_mma_bf16_fallback_sm120(
   return (merr == cudaSuccess);
 }
 
-bool try_cublaslt_matmul_sm120(
+static bool execute_matmul_sm120(
+    bool vendorOnly,
     const void* a_ptr,
     const void* b_ptr,
     const void* sfa_ptr,
@@ -1315,155 +1316,158 @@ bool try_cublaslt_matmul_sm120(
     eff_prec = LASER_PRECISION_MXFP8;
   }
 
-  if (eff_prec == LASER_PRECISION_MXFP8 && meta.mxfp8_inputs == 0 &&
-      meta.dtype_out != LASER_DTYPE_FP32 &&
-      sfa_ptr == nullptr && sfb_ptr != nullptr && M <= 4 && N >= 256 && K >= 256 &&
-      (K & 31) == 0 && meta.epilogue != LASER_EPILOGUE_RMSNORM &&
-      ((reinterpret_cast<uintptr_t>(a_ptr) & 15) == 0) &&
-      ((reinterpret_cast<uintptr_t>(b_ptr) & 7) == 0)) {
-    const int use_bias_i = (meta.has_bias != 0 && bias_ptr != nullptr) ? 1 : 0;
-    const int use_res_i =
-        (meta.epilogue == LASER_EPILOGUE_RESIDUAL_ADD && meta.has_residual != 0 &&
-         residual_or_norm_w_ptr != nullptr)
-            ? 1
-            : 0;
-    dim3 grid(static_cast<unsigned>((N + 7) / 8), static_cast<unsigned>(M));
-    if (launch_with_pdl(
-            gemv_w8a16_mxfp8_rpt_kernel<4, 2>, grid, dim3(128), 0, stream, meta.use_pdl,
-            static_cast<const __nv_bfloat16*>(a_ptr),
-            static_cast<const __nv_fp8_e4m3*>(b_ptr),
-            static_cast<const uint8_t*>(sfb_ptr),
-            static_cast<const __nv_bfloat16*>(bias_ptr),
-            static_cast<const __nv_bfloat16*>(residual_or_norm_w_ptr),
-            static_cast<__nv_bfloat16*>(out_ptr),
-            M, N, K, meta.alpha, meta.sf_layout, meta.epilogue, use_bias_i, use_res_i) == cudaSuccess) {
-      return true;
-    }
-  }
-
-  if (eff_prec == LASER_PRECISION_NVFP4 && meta.mxfp8_inputs == 0 &&
-      meta.dtype_out != LASER_DTYPE_FP32 &&
-      sfa_ptr == nullptr && sfb_ptr != nullptr && M <= 4 && N >= 256 && K >= 256 &&
-      (K & 15) == 0 && meta.epilogue != LASER_EPILOGUE_RMSNORM &&
-      ((reinterpret_cast<uintptr_t>(a_ptr) & 15) == 0) &&
-      ((reinterpret_cast<uintptr_t>(b_ptr) & 3) == 0)) {
-    const int use_bias_i = (meta.has_bias != 0 && bias_ptr != nullptr) ? 1 : 0;
-    const int use_res_i =
-        (meta.epilogue == LASER_EPILOGUE_RESIDUAL_ADD && meta.has_residual != 0 &&
-         residual_or_norm_w_ptr != nullptr)
-            ? 1
-            : 0;
-    const float eff_alpha = meta.alpha * ((meta.global_scale > 0.0f) ? meta.global_scale : 1.0f);
-    dim3 grid(static_cast<unsigned>((N + 7) / 8), static_cast<unsigned>(M));
-    if (launch_with_pdl(
-            gemv_w4a16_nvfp4_rpt_kernel<4, 2>, grid, dim3(128), 0, stream, meta.use_pdl,
-            static_cast<const __nv_bfloat16*>(a_ptr),
-            static_cast<const uint8_t*>(b_ptr),
-            static_cast<const uint8_t*>(sfb_ptr),
-            static_cast<const __nv_bfloat16*>(bias_ptr),
-            static_cast<const __nv_bfloat16*>(residual_or_norm_w_ptr),
-            static_cast<__nv_bfloat16*>(out_ptr),
-            M, N, K, eff_alpha, meta.sf_layout, meta.epilogue, use_bias_i, use_res_i) == cudaSuccess) {
-      return true;
-    }
-  }
-
-  if (eff_prec == LASER_PRECISION_BF16 && meta.dtype_out != LASER_DTYPE_FP32 &&
-      M <= 4 && N >= 256 && K >= 256 &&
-      (K & 7) == 0 && meta.epilogue != LASER_EPILOGUE_RMSNORM &&
-      ((reinterpret_cast<uintptr_t>(a_ptr) & 15) == 0) &&
-      ((reinterpret_cast<uintptr_t>(b_ptr) & 15) == 0)) {
-    const int use_bias_i = (meta.has_bias != 0 && bias_ptr != nullptr) ? 1 : 0;
-    const int use_res_i =
-        (meta.epilogue == LASER_EPILOGUE_RESIDUAL_ADD && meta.has_residual != 0 &&
-         residual_or_norm_w_ptr != nullptr)
-            ? 1
-            : 0;
-    cudaError_t gerr = cudaSuccess;
-    if (N >= 2048 || K >= 3072) {
+  if (!vendorOnly) {
+    if (eff_prec == LASER_PRECISION_MXFP8 && meta.mxfp8_inputs == 0 &&
+        meta.dtype_out != LASER_DTYPE_FP32 &&
+        sfa_ptr == nullptr && sfb_ptr != nullptr && M <= 4 && N >= 256 && K >= 256 &&
+        (K & 31) == 0 && meta.epilogue != LASER_EPILOGUE_RMSNORM &&
+        ((reinterpret_cast<uintptr_t>(a_ptr) & 15) == 0) &&
+        ((reinterpret_cast<uintptr_t>(b_ptr) & 7) == 0)) {
+      const int use_bias_i = (meta.has_bias != 0 && bias_ptr != nullptr) ? 1 : 0;
+      const int use_res_i =
+          (meta.epilogue == LASER_EPILOGUE_RESIDUAL_ADD && meta.has_residual != 0 &&
+           residual_or_norm_w_ptr != nullptr)
+              ? 1
+              : 0;
       dim3 grid(static_cast<unsigned>((N + 7) / 8), static_cast<unsigned>(M));
-      gerr = launch_with_pdl(
-          gemv_bf16_rpt_kernel<4, 2>, grid, dim3(128), 0, stream, meta.use_pdl,
-          static_cast<const __nv_bfloat16*>(a_ptr),
-          static_cast<const __nv_bfloat16*>(b_ptr),
-          static_cast<const __nv_bfloat16*>(bias_ptr),
-          static_cast<const __nv_bfloat16*>(residual_or_norm_w_ptr),
-          static_cast<__nv_bfloat16*>(out_ptr),
-          M, N, K, meta.alpha, meta.epilogue, use_bias_i, use_res_i);
-    } else {
-      dim3 grid(static_cast<unsigned>((N + 1) / 2), static_cast<unsigned>(M));
-      gerr = launch_with_pdl(
-          gemv_bf16_rpt_kernel<2, 1>, grid, dim3(64), 0, stream, meta.use_pdl,
-          static_cast<const __nv_bfloat16*>(a_ptr),
-          static_cast<const __nv_bfloat16*>(b_ptr),
-          static_cast<const __nv_bfloat16*>(bias_ptr),
-          static_cast<const __nv_bfloat16*>(residual_or_norm_w_ptr),
-          static_cast<__nv_bfloat16*>(out_ptr),
-          M, N, K, meta.alpha, meta.epilogue, use_bias_i, use_res_i);
+      if (launch_with_pdl(
+              gemv_w8a16_mxfp8_rpt_kernel<4, 2>, grid, dim3(128), 0, stream, meta.use_pdl,
+              static_cast<const __nv_bfloat16*>(a_ptr),
+              static_cast<const __nv_fp8_e4m3*>(b_ptr),
+              static_cast<const uint8_t*>(sfb_ptr),
+              static_cast<const __nv_bfloat16*>(bias_ptr),
+              static_cast<const __nv_bfloat16*>(residual_or_norm_w_ptr),
+              static_cast<__nv_bfloat16*>(out_ptr),
+              M, N, K, meta.alpha, meta.sf_layout, meta.epilogue, use_bias_i, use_res_i) == cudaSuccess) {
+        return true;
+      }
     }
-    if (gerr == cudaSuccess) {
-      return true;
-    }
-  }
 
-  if (eff_prec == LASER_PRECISION_MXFP8 && M >= 1 && M <= 64 &&
-      sfa_ptr == nullptr && sfb_ptr != nullptr && N >= 64 && K >= 256 &&
-      (K & 63) == 0 && (N & 15) == 0 && meta.epilogue != LASER_EPILOGUE_RMSNORM &&
-      meta.dtype_out != LASER_DTYPE_FP32 &&
-      ((reinterpret_cast<uintptr_t>(a_ptr) & 15) == 0) &&
-      ((reinterpret_cast<uintptr_t>(b_ptr) & 15) == 0)) {
-    const int use_bias_i = (meta.has_bias != 0 && bias_ptr != nullptr) ? 1 : 0;
-    const int use_res_i =
-        (meta.epilogue == LASER_EPILOGUE_RESIDUAL_ADD && meta.has_residual != 0 &&
-         residual_or_norm_w_ptr != nullptr)
-            ? 1
-            : 0;
-    dim3 grid(static_cast<unsigned>((N + 15) / 16), static_cast<unsigned>((M + 15) / 16));
-    if (launch_with_pdl(
-            m16_mma_w8a16_mxfp8_kernel<16, 3>, grid, dim3(128), 0, stream, meta.use_pdl,
+    if (eff_prec == LASER_PRECISION_NVFP4 && meta.mxfp8_inputs == 0 &&
+        meta.dtype_out != LASER_DTYPE_FP32 &&
+        sfa_ptr == nullptr && sfb_ptr != nullptr && M <= 4 && N >= 256 && K >= 256 &&
+        (K & 15) == 0 && meta.epilogue != LASER_EPILOGUE_RMSNORM &&
+        ((reinterpret_cast<uintptr_t>(a_ptr) & 15) == 0) &&
+        ((reinterpret_cast<uintptr_t>(b_ptr) & 3) == 0)) {
+      const int use_bias_i = (meta.has_bias != 0 && bias_ptr != nullptr) ? 1 : 0;
+      const int use_res_i =
+          (meta.epilogue == LASER_EPILOGUE_RESIDUAL_ADD && meta.has_residual != 0 &&
+           residual_or_norm_w_ptr != nullptr)
+              ? 1
+              : 0;
+      const float eff_alpha = meta.alpha * ((meta.global_scale > 0.0f) ? meta.global_scale : 1.0f);
+      dim3 grid(static_cast<unsigned>((N + 7) / 8), static_cast<unsigned>(M));
+      if (launch_with_pdl(
+              gemv_w4a16_nvfp4_rpt_kernel<4, 2>, grid, dim3(128), 0, stream, meta.use_pdl,
+              static_cast<const __nv_bfloat16*>(a_ptr),
+              static_cast<const uint8_t*>(b_ptr),
+              static_cast<const uint8_t*>(sfb_ptr),
+              static_cast<const __nv_bfloat16*>(bias_ptr),
+              static_cast<const __nv_bfloat16*>(residual_or_norm_w_ptr),
+              static_cast<__nv_bfloat16*>(out_ptr),
+              M, N, K, eff_alpha, meta.sf_layout, meta.epilogue, use_bias_i, use_res_i) == cudaSuccess) {
+        return true;
+      }
+    }
+
+    if (eff_prec == LASER_PRECISION_BF16 && meta.dtype_out != LASER_DTYPE_FP32 &&
+        M <= 4 && N >= 256 && K >= 256 &&
+        (K & 7) == 0 && meta.epilogue != LASER_EPILOGUE_RMSNORM &&
+        ((reinterpret_cast<uintptr_t>(a_ptr) & 15) == 0) &&
+        ((reinterpret_cast<uintptr_t>(b_ptr) & 15) == 0)) {
+      const int use_bias_i = (meta.has_bias != 0 && bias_ptr != nullptr) ? 1 : 0;
+      const int use_res_i =
+          (meta.epilogue == LASER_EPILOGUE_RESIDUAL_ADD && meta.has_residual != 0 &&
+           residual_or_norm_w_ptr != nullptr)
+              ? 1
+              : 0;
+      cudaError_t gerr = cudaSuccess;
+      if (N >= 2048 || K >= 3072) {
+        dim3 grid(static_cast<unsigned>((N + 7) / 8), static_cast<unsigned>(M));
+        gerr = launch_with_pdl(
+            gemv_bf16_rpt_kernel<4, 2>, grid, dim3(128), 0, stream, meta.use_pdl,
             static_cast<const __nv_bfloat16*>(a_ptr),
-            static_cast<const uint8_t*>(b_ptr),
-            static_cast<const uint8_t*>(sfb_ptr),
+            static_cast<const __nv_bfloat16*>(b_ptr),
             static_cast<const __nv_bfloat16*>(bias_ptr),
             static_cast<const __nv_bfloat16*>(residual_or_norm_w_ptr),
             static_cast<__nv_bfloat16*>(out_ptr),
-            static_cast<int>(M), static_cast<int>(N), static_cast<int>(K),
-            meta.alpha, meta.sf_layout, meta.epilogue, use_bias_i, use_res_i) == cudaSuccess) {
-      return true;
-    }
-  }
-
-  if (eff_prec == LASER_PRECISION_NVFP4 && M >= 1 && M <= 64 &&
-      sfa_ptr == nullptr && sfb_ptr != nullptr && N >= 64 && K >= 256 &&
-      (K & 63) == 0 && (N & 15) == 0 && meta.epilogue != LASER_EPILOGUE_RMSNORM &&
-      meta.dtype_out != LASER_DTYPE_FP32 &&
-      ((reinterpret_cast<uintptr_t>(a_ptr) & 15) == 0) &&
-      ((reinterpret_cast<uintptr_t>(b_ptr) & 15) == 0)) {
-    const int use_bias_i = (meta.has_bias != 0 && bias_ptr != nullptr) ? 1 : 0;
-    const int use_res_i =
-        (meta.epilogue == LASER_EPILOGUE_RESIDUAL_ADD && meta.has_residual != 0 &&
-         residual_or_norm_w_ptr != nullptr)
-            ? 1
-            : 0;
-    const float eff_alpha = meta.alpha * ((meta.global_scale > 0.0f) ? meta.global_scale : 1.0f);
-    dim3 grid(static_cast<unsigned>((N + 15) / 16), static_cast<unsigned>((M + 15) / 16));
-    if (launch_with_pdl(
-            m16_mma_w4a16_nvfp4_kernel<16, 3>, grid, dim3(128), 0, stream, meta.use_pdl,
+            M, N, K, meta.alpha, meta.epilogue, use_bias_i, use_res_i);
+      } else {
+        dim3 grid(static_cast<unsigned>((N + 1) / 2), static_cast<unsigned>(M));
+        gerr = launch_with_pdl(
+            gemv_bf16_rpt_kernel<2, 1>, grid, dim3(64), 0, stream, meta.use_pdl,
             static_cast<const __nv_bfloat16*>(a_ptr),
-            static_cast<const uint8_t*>(b_ptr),
-            static_cast<const uint8_t*>(sfb_ptr),
+            static_cast<const __nv_bfloat16*>(b_ptr),
             static_cast<const __nv_bfloat16*>(bias_ptr),
             static_cast<const __nv_bfloat16*>(residual_or_norm_w_ptr),
             static_cast<__nv_bfloat16*>(out_ptr),
-            static_cast<int>(M), static_cast<int>(N), static_cast<int>(K),
-            eff_alpha, meta.sf_layout, meta.epilogue, use_bias_i, use_res_i) == cudaSuccess) {
+            M, N, K, meta.alpha, meta.epilogue, use_bias_i, use_res_i);
+      }
+      if (gerr == cudaSuccess) {
+        return true;
+      }
+    }
+
+    if (eff_prec == LASER_PRECISION_MXFP8 && M >= 1 && M <= 64 &&
+        sfa_ptr == nullptr && sfb_ptr != nullptr && N >= 64 && K >= 256 &&
+        (K & 63) == 0 && (N & 15) == 0 && meta.epilogue != LASER_EPILOGUE_RMSNORM &&
+        meta.dtype_out != LASER_DTYPE_FP32 &&
+        ((reinterpret_cast<uintptr_t>(a_ptr) & 15) == 0) &&
+        ((reinterpret_cast<uintptr_t>(b_ptr) & 15) == 0)) {
+      const int use_bias_i = (meta.has_bias != 0 && bias_ptr != nullptr) ? 1 : 0;
+      const int use_res_i =
+          (meta.epilogue == LASER_EPILOGUE_RESIDUAL_ADD && meta.has_residual != 0 &&
+           residual_or_norm_w_ptr != nullptr)
+              ? 1
+              : 0;
+      dim3 grid(static_cast<unsigned>((N + 15) / 16), static_cast<unsigned>((M + 15) / 16));
+      if (launch_with_pdl(
+              m16_mma_w8a16_mxfp8_kernel<16, 3>, grid, dim3(128), 0, stream, meta.use_pdl,
+              static_cast<const __nv_bfloat16*>(a_ptr),
+              static_cast<const uint8_t*>(b_ptr),
+              static_cast<const uint8_t*>(sfb_ptr),
+              static_cast<const __nv_bfloat16*>(bias_ptr),
+              static_cast<const __nv_bfloat16*>(residual_or_norm_w_ptr),
+              static_cast<__nv_bfloat16*>(out_ptr),
+              static_cast<int>(M), static_cast<int>(N), static_cast<int>(K),
+              meta.alpha, meta.sf_layout, meta.epilogue, use_bias_i, use_res_i) == cudaSuccess) {
+        return true;
+      }
+    }
+
+    if (eff_prec == LASER_PRECISION_NVFP4 && M >= 1 && M <= 64 &&
+        sfa_ptr == nullptr && sfb_ptr != nullptr && N >= 64 && K >= 256 &&
+        (K & 63) == 0 && (N & 15) == 0 && meta.epilogue != LASER_EPILOGUE_RMSNORM &&
+        meta.dtype_out != LASER_DTYPE_FP32 &&
+        ((reinterpret_cast<uintptr_t>(a_ptr) & 15) == 0) &&
+        ((reinterpret_cast<uintptr_t>(b_ptr) & 15) == 0)) {
+      const int use_bias_i = (meta.has_bias != 0 && bias_ptr != nullptr) ? 1 : 0;
+      const int use_res_i =
+          (meta.epilogue == LASER_EPILOGUE_RESIDUAL_ADD && meta.has_residual != 0 &&
+           residual_or_norm_w_ptr != nullptr)
+              ? 1
+              : 0;
+      const float eff_alpha = meta.alpha * ((meta.global_scale > 0.0f) ? meta.global_scale : 1.0f);
+      dim3 grid(static_cast<unsigned>((N + 15) / 16), static_cast<unsigned>((M + 15) / 16));
+      if (launch_with_pdl(
+              m16_mma_w4a16_nvfp4_kernel<16, 3>, grid, dim3(128), 0, stream, meta.use_pdl,
+              static_cast<const __nv_bfloat16*>(a_ptr),
+              static_cast<const uint8_t*>(b_ptr),
+              static_cast<const uint8_t*>(sfb_ptr),
+              static_cast<const __nv_bfloat16*>(bias_ptr),
+              static_cast<const __nv_bfloat16*>(residual_or_norm_w_ptr),
+              static_cast<__nv_bfloat16*>(out_ptr),
+              static_cast<int>(M), static_cast<int>(N), static_cast<int>(K),
+              eff_alpha, meta.sf_layout, meta.epilogue, use_bias_i, use_res_i) == cudaSuccess) {
+        return true;
+      }
+    }
+
+    if (try_m16_mma_bf16_fallback_sm120(
+            a_ptr, b_ptr, bias_ptr, residual_or_norm_w_ptr, out_ptr, meta, eff_prec, stream)) {
       return true;
     }
-  }
 
-  if (try_m16_mma_bf16_fallback_sm120(
-          a_ptr, b_ptr, bias_ptr, residual_or_norm_w_ptr, out_ptr, meta, eff_prec, stream)) {
-    return true;
   }
 
   auto run_cublaslt = [&]() -> bool {
@@ -1995,6 +1999,34 @@ bool try_cublaslt_matmul_sm120(
   };
 
   return run_cublaslt();
+}
+
+bool try_cublaslt_matmul_sm120(
+    const void* a_ptr,
+    const void* b_ptr,
+    const void* sfa_ptr,
+    const void* sfb_ptr,
+    const void* bias_ptr,
+    const void* residual_or_norm_w_ptr,
+    void* out_ptr,
+    const KernelShapeMeta& meta,
+    cudaStream_t stream) {
+  return execute_matmul_sm120(false, a_ptr, b_ptr, sfa_ptr, sfb_ptr, bias_ptr,
+                              residual_or_norm_w_ptr, out_ptr, meta, stream);
+}
+
+bool launch_vendor_matmul_sm120(
+    const void* a_ptr,
+    const void* b_ptr,
+    const void* sfa_ptr,
+    const void* sfb_ptr,
+    const void* bias_ptr,
+    const void* residual_or_norm_w_ptr,
+    void* out_ptr,
+    const KernelShapeMeta& meta,
+    cudaStream_t stream) {
+  return execute_matmul_sm120(true, a_ptr, b_ptr, sfa_ptr, sfb_ptr, bias_ptr,
+                              residual_or_norm_w_ptr, out_ptr, meta, stream);
 }
 
 }  // namespace laser_hal

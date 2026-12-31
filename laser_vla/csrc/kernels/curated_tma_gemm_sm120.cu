@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // ATTRIBUTION: source_repo=https://github.com/X-Square-Robot/xinfer.git commit=e516c5ea7ed9f7c2ffe284034223de67c0d307ca file=xinfer/ops/backends/cuda/src/gemm/sm120/tma_streamk_glu_bf16_sm120.cu;xinfer/ops/backends/cuda/src/gemm/sm120/tile_mxfp8_sm120.cu;xinfer/ops/backends/cuda/src/gemm/sm120/tile_mxfp8_sm120_common.cuh;xinfer/ops/backends/cuda/src/gemm/sm120/tile_nvfp4_sm120.cu;xinfer/ops/backends/cuda/src/gemm/sm120/tile_nvfp4_sm120_common.cuh;xinfer/ops/backends/cuda/src/quant/nvfp4_quant_utils.cuh symbol=tma_streamk_glu_bf16_sm120;tma_streamk_glu_kernel;tile_mxfp8_kernel;residual_kernel;tile_nvfp4_128_kernel;tile_nvfp4_256_kernel;pack_e2m1x8_div license=Apache-2.0
 
+#include "../../../compiler/src/iree/compiler/Dialect/LaserVLA/CostModel/BlackwellTileModel.h"
 #include <cuda.h>
 #include <cuda_bf16.h>
 #include <cuda_fp8.h>
@@ -2215,44 +2216,7 @@ __global__ void __launch_bounds__(256) pack_nvfp4_nk_tile_kernel(
   }
 }
 
-inline int pick_fp4_rows16_128(int64_t m, int64_t n_tiles, int sms) {
-  int best = 0;
-  for (int r = 1; r <= kFp4MaxRows128; ++r) {
-    const int64_t tiles = ((m + 16 * r - 1) / (16 * r)) * n_tiles;
-    if (tiles > sms) continue;
-    if (best == 0) best = r;
-    if (m <= 192) {
-      if (tiles * 100 >= static_cast<int64_t>(sms) * 75) return r;
-      return best;
-    }
-    const int share = (r <= 3) ? 48 : ((r == 4) ? 62 : ((r <= 6) ? 76 : 100));
-    if (tiles * 100 <= static_cast<int64_t>(sms) * share) return r;
-  }
-  return best;
-}
-
-inline int pick_fp4_rows16_256(int64_t m, int64_t n_tiles, int sms) {
-  if (m <= 192) {
-    if (n_tiles <= sms / 2) {
-      int best = 0;
-      for (int r = 4; r <= 6; ++r) {
-        const int64_t tiles = ((m + 16 * r - 1) / (16 * r)) * n_tiles;
-        if (tiles <= sms) best = r;
-      }
-      if (best != 0) return best;
-    }
-    if (n_tiles <= sms) return 4;
-  }
-  int best = 0;
-  for (int r = 1; r <= kFp4MaxRows256; ++r) {
-    const int64_t tiles = ((m + 16 * r - 1) / (16 * r)) * n_tiles;
-    if (tiles > sms) continue;
-    if (best == 0) best = r;
-    const int share = (r <= 3) ? 48 : ((r == 4) ? 62 : ((r <= 6) ? 76 : 100));
-    if (tiles * 100 <= static_cast<int64_t>(sms) * share) return r;
-  }
-  return best;
-}
+using laser::sm120::BlackwellTileModel;
 
 template <int kRows16 = 1>
 cudaError_t launch_fp4_128(
@@ -2775,16 +2739,10 @@ int laser_curated_tile_mxfp8_sm120(
 
   const bool is_gelu_q = (epilogue == LASER_EPILOGUE_GELU && quantize_out == LASER_PRECISION_MXFP8);
   const bool is_qkv_rope = (rope_pairs4 != nullptr && rope_cols > 0);
-  const bool can_tile_256 = (is_gelu_q || is_qkv_rope) && ((N % 256) == 0) && (K <= 1024);
+  const bool can_tile_256 = (is_gelu_q || is_qkv_rope) && ((N % 256) == 0) && (K / kMxBK <= kMxMaxSteps);
 
   if (can_tile_256) {
-    int rows16 = 0;
-    for (int r = 1; r <= kMxMaxRows16; ++r) {
-      if (((M + 16 * r - 1) / (16 * r)) * (N / kMxBN) <= sms) {
-        rows16 = r;
-        break;
-      }
-    }
+    const int rows16 = BlackwellTileModel::rows16(M, N / kMxBN, kMxBN, kMxMaxRows16, sms, 8);
     if (rows16 > 0) {
       const int bm = rows16 * 16;
       const int tiles_m = static_cast<int>((M + bm - 1) / bm);
@@ -2814,19 +2772,7 @@ int laser_curated_tile_mxfp8_sm120(
   // Residual / plain BF16 output on 128-column tiles (any K % 128 == 0, N % 128 == 0)
   if ((N % 256) == 0 && quantize_out == 0 &&
       (epilogue == LASER_EPILOGUE_NONE || epilogue == LASER_EPILOGUE_RESIDUAL_ADD)) {
-    int rows16 = 0;
-    int fits = 0;
-    for (int r = 1; r <= kMxMaxRows16; ++r) {
-      const int64_t tiles = ((M + 16 * r - 1) / (16 * r)) * (N / 128);
-      if (tiles > sms) continue;
-      if (fits == 0) fits = r;
-      const int share = (r <= 3) ? 48 : ((r == 4) ? 62 : ((r <= 6) ? 76 : 100));
-      if (tiles * 100 <= static_cast<int64_t>(sms) * share) {
-        rows16 = r;
-        break;
-      }
-    }
-    if (rows16 == 0) rows16 = fits;
+    const int rows16 = BlackwellTileModel::rows16(M, N / 128, 128, kMxMaxRows16, sms, 8);
     if (rows16 > 0) {
       const int bm = rows16 * 16;
       const int tiles_m = static_cast<int>((M + bm - 1) / bm);
@@ -2976,7 +2922,7 @@ int laser_curated_tile_nvfp4_sm120(
         return static_cast<int>(cudaErrorInvalidValue);
       }
       const int64_t grid_n = w_n / kFp4BN256;
-      const int rows16 = pick_fp4_rows16_256(M, grid_n, sms);
+      const int rows16 = BlackwellTileModel::rows16(M, grid_n, kFp4BN256, kFp4MaxRows256, sms, 4);
       if (rows16 > 0) {
         const int bm = rows16 * 16;
         const int tiles_m = static_cast<int>((M + bm - 1) / bm);
@@ -3019,7 +2965,7 @@ int laser_curated_tile_nvfp4_sm120(
       (reinterpret_cast<uintptr_t>(out_ptr) & 15) == 0 &&
       (residual_bf16 == nullptr || (reinterpret_cast<uintptr_t>(residual_bf16) & 15) == 0)) {
     const int64_t grid_n = N / kFp4BN128;
-    const int rows16 = pick_fp4_rows16_128(M, grid_n, sms);
+    const int rows16 = BlackwellTileModel::rows16(M, grid_n, kFp4BN128, kFp4MaxRows128, sms, 4);
     if (rows16 > 0) {
       const int bm = rows16 * 16;
       const int tiles_m = static_cast<int>((M + bm - 1) / bm);
