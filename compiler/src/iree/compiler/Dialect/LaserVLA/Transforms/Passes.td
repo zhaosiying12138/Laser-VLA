@@ -1,0 +1,35 @@
+// Copyright 2026 The Laser-VLA Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+#ifndef IREE_DIALECT_LASERVLA_PASSES
+#define IREE_DIALECT_LASERVLA_PASSES
+
+include "mlir/Pass/PassBase.td"
+
+def VlaStructureLiftPass :
+    Pass<"laser-vla-structure-lift", "mlir::ModuleOp"> {
+  let summary = "Lifts iterative solver loops and unrolled solver stage chains, tags Timely (s,t,k,l) epochs, and checks static completeness.";
+  let options = [
+    Option<"batchSize", "batch-size", "int64_t", "1",
+           "Static multi-robot batch size B=N.">,
+    Option<"strictCompleteness", "strict-completeness", "bool", "false",
+           "Fail if untracked dynamic control flow is found inside solver regions.">,
+  ];
+  let dependentDialects = [
+    "IREE::LaserVLA::VLA::VlaDialect",
+    "IREE::LaserVLA::Sched::LaserSchedDialect",
+    "IREE::LaserVLA::HAL::LaserHalDialect",
+  ];
+}
+
+def LaserConstantFoldPass :
+    Pass<"laser-vla-constant-fold", "mlir::ModuleOp"> {
+  let summary = "Folds static IndexedParamSelect, RoPE tables, and constant AdaLN branches into ConstantBank globals.";
+  let dependentDialects = [
+    "IREE::LaserVLA::VLA::VlaDialect",
+    "IREE::LaserVLA::HAL::LaserHalDialect",
+    "IREE::Util::UtilDialect",
+  ];
+}
+
+#endif // IREE_DIALECT_LASERVLA_PASSES
