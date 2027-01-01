@@ -33,6 +33,10 @@ struct LaserVLAPipelineOptions {
 void buildLaserVLAPreGlobalOptPipeline(OpPassManager &passManager,
                                        const LaserVLAPipelineOptions &options);
 
+/// Phase 2 (Pre-DispatchCreation): Mid-level Laser-VLA optimization pipeline.
+void buildLaserVLAOptimizationPipeline(OpPassManager &passManager,
+                                       const LaserVLAPipelineOptions &options);
+
 /// Registers all Laser-VLA passes and pipelines.
 void registerLaserVLAPasses();
 

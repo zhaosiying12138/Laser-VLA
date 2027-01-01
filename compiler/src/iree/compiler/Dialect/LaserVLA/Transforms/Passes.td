@@ -32,4 +32,14 @@ def LaserConstantFoldPass :
   ];
 }
 
+def LicmVlaPass :
+    Pass<"laser-vla-licm", "mlir::ModuleOp"> {
+  let summary = "True C++ SSA/region LICM over scf/vla loops and unrolled repeated solver stages via structural CSE and DominanceInfo.";
+  let dependentDialects = [
+    "IREE::LaserVLA::VLA::VlaDialect",
+    "IREE::LaserVLA::Sched::LaserSchedDialect",
+    "IREE::LaserVLA::HAL::LaserHalDialect",
+  ];
+}
+
 #endif // IREE_DIALECT_LASERVLA_PASSES

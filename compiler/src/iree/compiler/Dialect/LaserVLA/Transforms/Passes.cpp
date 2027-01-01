@@ -27,6 +27,24 @@ void buildLaserVLAPreGlobalOptPipeline(OpPassManager &passManager,
   passManager.addPass(createLaserConstantFoldPass());
 }
 
+void buildLaserVLAOptimizationPipeline(OpPassManager &passManager,
+                                       const LaserVLAPipelineOptions &options) {
+  {
+    VlaStructureLiftPassOptions opts;
+    opts.batchSize = options.batchSize;
+    opts.strictCompleteness = options.strictCompleteness;
+    passManager.addPass(createVlaStructureLiftPass(opts));
+  }
+  passManager.addPass(createLicmVlaPass());
+  passManager.addPass(mlir::createCSEPass());
+  {
+    VlaStructureLiftPassOptions opts;
+    opts.batchSize = options.batchSize;
+    opts.strictCompleteness = options.strictCompleteness;
+    passManager.addPass(createVlaStructureLiftPass(opts));
+  }
+}
+
 void registerLaserVLAPasses() {
   registerPasses();
 }

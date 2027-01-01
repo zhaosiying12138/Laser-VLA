@@ -15,9 +15,11 @@ iree_cc_library(
     Transforms
   HDRS
     "Passes.h"
+    "StaticFlow.h"
     "Passes.h.inc"
   SRCS
     "ConstantFoldPass.cpp"
+    "LicmVlaPass.cpp"
     "Passes.cpp"
     "VlaStructureLiftPass.cpp"
   DEPS
