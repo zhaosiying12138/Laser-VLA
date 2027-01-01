@@ -293,6 +293,40 @@ struct DispatchCreationOptions {
   using FromFlags = OptionsFromFlags<DispatchCreationOptions>;
 };
 
+// Model-agnostic compiler options for the Laser-VLA optimization, planning,
+// formal verification, and SM120 HAL lowering pipeline.
+struct LaserVLAOptions {
+  // Master enable switch (false by default so upstream IREE is unaffected).
+  bool enable = false;
+
+  // Orthogonal SM120 Programmatic Dependent Launch toggle (Tier-1 vs Tier-2).
+  bool pdl = false;
+
+  // Quantization tier: "bf16" | "mxfp8" | "nvfp4_mixed".
+  std::string quantTier = "mxfp8";
+
+  // Minimum M dimension for MXFP8 GEMM regime selection (falls back to BF16 below).
+  int64_t mxfp8MinM = 1;
+
+  // Static compile-time multi-robot batch size (B = N).
+  int64_t batchSize = 1;
+
+  // Optional path to hardware-only silicon calibration JSON for GpuModel.
+  std::string gpuSpec = "";
+
+  // Output path for serialized ExecutionPlan JSON manifest (empty = disabled).
+  std::string planOut = "";
+
+  // Forbid any fallback LLVMGPU NVPTX executable/dispatch when Laser-VLA is enabled.
+  bool forbidLlvmgpuPtx = true;
+
+  // Lower qualifying iterative small-M scf.for loops into laser_action_loop_sm120.
+  bool actionLoop = false;
+
+  void bindOptions(OptionsBinder &binder);
+  using FromFlags = OptionsFromFlags<LaserVLAOptions>;
+};
+
 } // namespace mlir::iree_compiler
 
 #endif // IREE_COMPILER_PIPELINES_OPTIONS_H_

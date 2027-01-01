@@ -16,6 +16,7 @@ IREE_DEFINE_COMPILER_OPTION_FLAGS(mlir::iree_compiler::SchedulingOptions);
 IREE_DEFINE_COMPILER_OPTION_FLAGS(mlir::iree_compiler::PreprocessingOptions);
 IREE_DEFINE_COMPILER_OPTION_FLAGS(mlir::iree_compiler::GlobalPipelineOptions);
 IREE_DEFINE_COMPILER_OPTION_FLAGS(mlir::iree_compiler::DispatchCreationOptions);
+IREE_DEFINE_COMPILER_OPTION_FLAGS(mlir::iree_compiler::LaserVLAOptions);
 
 namespace mlir::iree_compiler {
 
@@ -440,6 +441,61 @@ void DispatchCreationOptions::bindOptions(OptionsBinder &binder) {
       "iree-dispatch-creation-enable-fuse-padding-into-linalg-consumer-ops",
       enableFusePaddingIntoLinalgConsumerOps,
       llvm::cl::desc("Enable fusing tensor.pad ops into Linalg consumer ops."),
+      llvm::cl::cat(category));
+}
+
+void LaserVLAOptions::bindOptions(OptionsBinder &binder) {
+  static llvm::cl::OptionCategory category(
+      "Laser-VLA model-agnostic compiler options.");
+
+  binder.opt<bool>(
+      "iree-laser-vla-enable", enable,
+      llvm::cl::desc(
+          "Enables the Laser-VLA C++ optimization, planning, and verification "
+          "passes (default false to keep upstream IREE unchanged)."),
+      llvm::cl::cat(category));
+  binder.opt<bool>(
+      "iree-laser-vla-pdl", pdl,
+      llvm::cl::desc(
+          "Enables orthogonal SM120 Programmatic Dependent Launch cascades "
+          "(Tier-1 fair runs keep this false; Tier-2 enables it)."),
+      llvm::cl::cat(category));
+  binder.opt<std::string>(
+      "iree-laser-vla-quant-tier", quantTier,
+      llvm::cl::desc(
+          "Quantization domain policy: bf16 | mxfp8 | nvfp4_mixed."),
+      llvm::cl::cat(category));
+  binder.opt<int64_t>(
+      "iree-laser-vla-mxfp8-min-m", mxfp8MinM,
+      llvm::cl::desc(
+          "Profile-driven minimum M threshold for MXFP8 GEMM selection."),
+      llvm::cl::cat(category));
+  binder.opt<int64_t>(
+      "iree-laser-vla-batch-size", batchSize,
+      llvm::cl::desc(
+          "Static compile-time multi-robot batch size B=N."),
+      llvm::cl::cat(category));
+  binder.opt<std::string>(
+      "iree-laser-vla-gpu-spec", gpuSpec,
+      llvm::cl::desc(
+          "Optional path to hardware-only silicon calibration JSON."),
+      llvm::cl::cat(category));
+  binder.opt<std::string>(
+      "iree-laser-vla-plan-out", planOut,
+      llvm::cl::desc(
+          "Output path to emit ExecutionPlan JSON manifest."),
+      llvm::cl::cat(category));
+  binder.opt<bool>(
+      "iree-laser-vla-forbid-llvmgpu-ptx", forbidLlvmgpuPtx,
+      llvm::cl::desc(
+          "Fail compilation if any fallback LLVMGPU NVPTX executable or "
+          "compute dispatch survives Laser-VLA lowering."),
+      llvm::cl::cat(category));
+  binder.opt<bool>(
+      "iree-laser-vla-action-loop", actionLoop,
+      llvm::cl::desc(
+          "Lower qualifying iterative small-M scf.for loops into "
+          "laser_action_loop_sm120 persistent bytecode kernel."),
       llvm::cl::cat(category));
 }
 

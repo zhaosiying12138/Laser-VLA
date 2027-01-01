@@ -112,3 +112,11 @@ iree_cc_test(
 )
 
 ### BAZEL_TO_CMAKE_PRESERVES_ALL_CONTENT_BELOW_THIS_LINE ###
+
+set(LASER_VLA_CSRC_DIR "" CACHE PATH
+    "Path to Laser-VLA csrc directory for SM120 custom HAL VM module.")
+set(LASER_VLA_HAL_LIB "" CACHE FILEPATH
+    "Path to built liblaser_hal_sm120.so shared library.")
+if(IREE_HAL_DRIVER_CUDA AND LASER_VLA_CSRC_DIR AND LASER_VLA_HAL_LIB)
+  message(STATUS "Laser-VLA SM120 HAL VM module enabled: ${LASER_VLA_HAL_LIB}")
+endif()

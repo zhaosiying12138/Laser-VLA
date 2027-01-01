@@ -48,6 +48,20 @@ CUgraphExec iree_hal_cuda_graph_command_buffer_handle(
 void iree_hal_cuda_graph_tracing_notify_submitted_commands(
     iree_hal_command_buffer_t* command_buffer);
 
+#ifndef IREE_HAL_CUDA_CUSTOM_DISPATCH_FN_T_
+#define IREE_HAL_CUDA_CUSTOM_DISPATCH_FN_T_
+typedef iree_status_t (*iree_hal_cuda_custom_dispatch_fn_t)(CUstream stream,
+                                                             void* user_data);
+#endif  // IREE_HAL_CUDA_CUSTOM_DISPATCH_FN_T_
+
+// Captures a custom CUDA stream dispatch into a child graph node inside
+// |base_command_buffer|'s CUgraph, respecting barrier/node dependencies.
+iree_status_t iree_hal_cuda_graph_command_buffer_exec_custom(
+    iree_hal_command_buffer_t* base_command_buffer,
+    iree_hal_cuda_custom_dispatch_fn_t dispatch_fn, void* user_data,
+    iree_host_size_t retained_buffer_count,
+    iree_hal_buffer_t* const* retained_buffers);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif  // __cplusplus

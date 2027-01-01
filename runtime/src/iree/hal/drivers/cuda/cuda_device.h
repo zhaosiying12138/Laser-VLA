@@ -52,6 +52,31 @@ CUcontext iree_hal_cuda_device_context(iree_hal_device_t* device);
 const iree_hal_cuda_dynamic_symbols_t* iree_hal_cuda_device_dynamic_symbols(
     iree_hal_device_t* device);
 
+// Whole-invocation CUDA Graph capture API for zero-overhead steady-state replay.
+iree_status_t iree_hal_cuda_device_capture_begin(iree_hal_device_t* device);
+// Optional read-only observation of the captured graph while its context is
+// current. The observer must not retain or modify the borrowed graph.
+typedef iree_status_t (*iree_hal_cuda_graph_inspector_t)(CUgraph graph,
+                                                          void* user_data);
+iree_status_t iree_hal_cuda_device_capture_end_inspect(
+    iree_hal_device_t* device, CUgraphExec* out_graph_exec,
+    iree_hal_cuda_graph_inspector_t inspect, void* user_data);
+iree_status_t iree_hal_cuda_device_capture_end(iree_hal_device_t* device,
+                                               CUgraphExec* out_graph_exec);
+iree_status_t iree_hal_cuda_device_capture_launch(iree_hal_device_t* device,
+                                                  CUgraphExec graph_exec,
+                                                  bool sync_stream);
+void iree_hal_cuda_device_capture_destroy(iree_hal_device_t* device,
+                                          CUgraphExec graph_exec);
+bool iree_hal_cuda_device_is_capturing(iree_hal_device_t* device);
+CUstream iree_hal_cuda_device_dispatch_stream(iree_hal_device_t* device);
+
+// Tracks native IREE LLVMGPU hal.command_buffer.dispatch invocations (which
+// exclude @laser_hal custom dispatches) for zero-PTX regression gates.
+void iree_hal_cuda_reset_llvmgpu_dispatch_count(void);
+void iree_hal_cuda_record_llvmgpu_dispatch(void);
+uint64_t iree_hal_cuda_llvmgpu_dispatch_count(void);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif  // __cplusplus

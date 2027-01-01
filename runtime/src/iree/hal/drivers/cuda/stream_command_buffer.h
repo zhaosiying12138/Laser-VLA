@@ -50,6 +50,20 @@ bool iree_hal_cuda_stream_command_buffer_isa(
 void iree_hal_cuda_stream_notify_submitted_commands(
     iree_hal_command_buffer_t* base_command_buffer);
 
+#ifndef IREE_HAL_CUDA_CUSTOM_DISPATCH_FN_T_
+#define IREE_HAL_CUDA_CUSTOM_DISPATCH_FN_T_
+typedef iree_status_t (*iree_hal_cuda_custom_dispatch_fn_t)(CUstream stream,
+                                                             void* user_data);
+#endif  // IREE_HAL_CUDA_CUSTOM_DISPATCH_FN_T_
+
+// Executes a custom CUDA dispatch directly against |base_command_buffer|'s
+// CUstream.
+iree_status_t iree_hal_cuda_stream_command_buffer_exec_custom(
+    iree_hal_command_buffer_t* base_command_buffer,
+    iree_hal_cuda_custom_dispatch_fn_t dispatch_fn, void* user_data,
+    iree_host_size_t retained_buffer_count,
+    iree_hal_buffer_t* const* retained_buffers);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif  // __cplusplus

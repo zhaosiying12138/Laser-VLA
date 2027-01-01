@@ -7,6 +7,7 @@
 #include "iree/hal/drivers/cuda/stream_command_buffer.h"
 
 #include "iree/hal/drivers/cuda/cuda_buffer.h"
+#include "iree/hal/drivers/cuda/cuda_device.h"
 #include "iree/hal/drivers/cuda/cuda_status_util.h"
 #include "iree/hal/drivers/cuda/native_executable.h"
 #include "iree/hal/drivers/cuda/nccl_channel.h"
@@ -514,6 +515,7 @@ static iree_status_t iree_hal_cuda_stream_command_buffer_dispatch(
   IREE_RETURN_AND_END_ZONE_IF_ERROR(
       z0, iree_hal_cuda_native_executable_lookup_kernel_params(
               executable, export_ordinal, &kernel_params));
+  iree_hal_cuda_record_llvmgpu_dispatch();
 
   IREE_HAL_STREAM_TRACE_ZONE_BEGIN_EXTERNAL(
       command_buffer->tracing_context, &command_buffer->tracing_event_list,
@@ -606,6 +608,35 @@ static iree_status_t iree_hal_cuda_stream_command_buffer_dispatch(
 
   IREE_TRACE_ZONE_END(z0);
   return iree_ok_status();
+}
+
+iree_status_t iree_hal_cuda_stream_command_buffer_exec_custom(
+    iree_hal_command_buffer_t* base_command_buffer,
+    iree_hal_cuda_custom_dispatch_fn_t dispatch_fn, void* user_data,
+    iree_host_size_t retained_buffer_count,
+    iree_hal_buffer_t* const* retained_buffers) {
+  IREE_ASSERT_ARGUMENT(base_command_buffer);
+  IREE_ASSERT_ARGUMENT(dispatch_fn);
+  iree_hal_cuda_stream_command_buffer_t* command_buffer =
+      iree_hal_cuda_stream_command_buffer_cast(base_command_buffer);
+  IREE_TRACE_ZONE_BEGIN(z0);
+
+  IREE_RETURN_AND_END_ZONE_IF_ERROR(
+      z0,
+      iree_hal_cuda_stream_command_buffer_flush_collectives(command_buffer));
+
+  if (retained_buffer_count > 0 && retained_buffers != NULL &&
+      command_buffer->resource_set != NULL) {
+    IREE_RETURN_AND_END_ZONE_IF_ERROR(
+        z0, iree_hal_resource_set_insert(command_buffer->resource_set,
+                                         retained_buffer_count,
+                                         retained_buffers));
+  }
+
+  iree_status_t status = dispatch_fn(command_buffer->cu_stream, user_data);
+
+  IREE_TRACE_ZONE_END(z0);
+  return status;
 }
 
 static const iree_hal_command_buffer_vtable_t

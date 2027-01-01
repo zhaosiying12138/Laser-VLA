@@ -775,6 +775,10 @@ struct HoistDeviceQueueBarrierChain : OpRewritePattern<DeviceQueueBarrierOp> {
     // the same block if we don't have the defining op it means it's a block
     // argument and is always available.
     auto signalFence = barrierOp.getSignalFence();
+    if (llvm::isa<BlockArgument>(signalFence)) {
+      return rewriter.notifyMatchFailure(
+          barrierOp, "cannot hoist barrier into caller-owned block arg fence");
+    }
     auto signalDefiningOp = signalFence.getDefiningOp();
     if (signalDefiningOp) {
       // Try to hoist up to the defining op.
@@ -812,6 +816,13 @@ struct ElideDeviceQueueBarrierOp : OpRewritePattern<DeviceQueueBarrierOp> {
     // operation on that fence.
     Value oldFence = barrierOp.getWaitFence();
     Value newFence = barrierOp.getSignalFence();
+
+    // Caller-owned block argument fences have external waiters/signalers
+    // outside this block's SSA use list and must not be elided.
+    if (llvm::isa<BlockArgument>(oldFence)) {
+      return rewriter.notifyMatchFailure(
+          barrierOp, "cannot elide barrier on block argument fence");
+    }
 
     // If the only two users of the fence are the signaling op and this barrier
     // then we know we can drop the fence. We look through the users and expect

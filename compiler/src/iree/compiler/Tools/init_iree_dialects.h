@@ -22,6 +22,7 @@
 #include "iree/compiler/Dialect/Encoding/IR/EncodingDialect.h"
 #include "iree/compiler/Dialect/Flow/IR/FlowDialect.h"
 #include "iree/compiler/Dialect/HAL/IR/HALDialect.h"
+#include "iree/compiler/Dialect/LaserVLA/IR/LaserVLADialect.h"
 #include "iree/compiler/Dialect/LinalgExt/IR/LinalgExtDialect.h"
 #include "iree/compiler/Dialect/Stream/IR/StreamDialect.h"
 #include "iree/compiler/Dialect/TensorExt/IR/TensorExtDialect.h"
@@ -66,6 +67,7 @@ inline void registerIreeDialects(DialectRegistry &registry) {
   registerCodegenInterfaces(registry);
   registerGlobalOptimizationInterfaces(registry);
   registerUKernelBufferizationInterface(registry);
+  IREE::LaserVLA::registerLaserVLADialects(registry);
 
   // Register transform dialect extensions.
   registerTransformDialectPreprocessingExtension(registry);

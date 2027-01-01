@@ -10,6 +10,7 @@
 #include "iree/compiler/Bindings/TFLite/Transforms/Passes.h"
 #include "iree/compiler/Dialect/Flow/Transforms/Passes.h"
 #include "iree/compiler/Dialect/HAL/Transforms/Passes.h"
+#include "iree/compiler/Dialect/LaserVLA/Transforms/Passes.h"
 #include "iree/compiler/Dialect/Stream/Transforms/Passes.h"
 #include "iree/compiler/Dialect/Util/Transforms/Passes.h"
 #include "iree/compiler/Dialect/VM/Transforms/Passes.h"
@@ -276,6 +277,17 @@ void buildIREEPrecompileTransformPassPipeline(
       if (hooks.beforePhase) {
         hooks.beforePhase(IREEVMPipelinePhase::GlobalOptimization, passManager);
       }
+      const auto &laserOpts = LaserVLAOptions::FromFlags::get();
+      if (laserOpts.enable) {
+        IREE::LaserVLA::LaserVLAPipelineOptions lvOpts;
+        lvOpts.enablePdl = laserOpts.pdl;
+        lvOpts.quantTier = laserOpts.quantTier;
+        lvOpts.mxfp8MinM = laserOpts.mxfp8MinM;
+        lvOpts.batchSize = laserOpts.batchSize;
+        lvOpts.gpuSpecPath = laserOpts.gpuSpec;
+        lvOpts.planOutPath = laserOpts.planOut;
+        IREE::LaserVLA::buildLaserVLAPreGlobalOptPipeline(passManager, lvOpts);
+      }
       GlobalOptimization::buildGlobalOptimizationPassPipeline(
           passManager, globalTransformOptions);
       if (hooks.afterPhase) {
@@ -382,6 +394,19 @@ void buildIREEVMTransformPassPipeline(
       if (hooks.beforePhase) {
         hooks.beforePhase(IREEVMPipelinePhase::DispatchCreation, passManager);
       }
+      const auto &laserOpts = LaserVLAOptions::FromFlags::get();
+      if (laserOpts.enable) {
+        IREE::LaserVLA::LaserVLAPipelineOptions lvOpts;
+        lvOpts.enablePdl = laserOpts.pdl;
+        lvOpts.quantTier = laserOpts.quantTier;
+        lvOpts.mxfp8MinM = laserOpts.mxfp8MinM;
+        lvOpts.batchSize = laserOpts.batchSize;
+        lvOpts.gpuSpecPath = laserOpts.gpuSpec;
+        lvOpts.planOutPath = laserOpts.planOut;
+        lvOpts.forbidLlvmgpuPtx = laserOpts.forbidLlvmgpuPtx;
+        lvOpts.actionLoop = laserOpts.actionLoop;
+        IREE::LaserVLA::buildLaserVLAOptimizationPipeline(passManager, lvOpts);
+      }
       DispatchCreation::buildDispatchCreationPassPipeline(
           passManager, dispatchTransformOptions);
       if (hooks.afterPhase) {
@@ -414,6 +439,18 @@ void buildIREEVMTransformPassPipeline(
       if (hooks.beforePhase) {
         hooks.beforePhase(IREEVMPipelinePhase::Stream, passManager);
       }
+      const auto &laserOpts = LaserVLAOptions::FromFlags::get();
+      if (laserOpts.enable) {
+        IREE::LaserVLA::LaserVLAPipelineOptions lvOpts;
+        lvOpts.enablePdl = laserOpts.pdl;
+        lvOpts.quantTier = laserOpts.quantTier;
+        lvOpts.mxfp8MinM = laserOpts.mxfp8MinM;
+        lvOpts.batchSize = laserOpts.batchSize;
+        lvOpts.gpuSpecPath = laserOpts.gpuSpec;
+        lvOpts.planOutPath = laserOpts.planOut;
+        lvOpts.forbidLlvmgpuPtx = laserOpts.forbidLlvmgpuPtx;
+        IREE::LaserVLA::buildLaserVLAPlanningPipeline(passManager, lvOpts);
+      }
       IREE::Stream::buildStreamTransformPassPipeline(passManager,
                                                      streamOptions);
       if (hooks.afterPhase) {
@@ -437,6 +474,14 @@ void buildIREEVMTransformPassPipeline(
     if (hooks.beforePhase) {
       hooks.beforePhase(IREEVMPipelinePhase::HAL, passManager);
     }
+    if (halCompileFrom == IREE::HAL::PipelinePhase::Start) {
+      const auto &laserOpts = LaserVLAOptions::FromFlags::get();
+      if (laserOpts.enable) {
+        IREE::LaserVLA::LaserVLAPipelineOptions lvOpts;
+        lvOpts.enable = true;
+        IREE::LaserVLA::buildLaserVLAPreHalPassPipeline(passManager, lvOpts);
+      }
+    }
     switch (schedulingOptions.executionModel) {
     case SchedulingOptions::ExecutionModel::HostOnly:
       // No HAL required.
@@ -456,6 +501,21 @@ void buildIREEVMTransformPassPipeline(
       IREE::HAL::Loader::buildHALInlineDynamicTransformPassPipeline(
           passManager, targetRegistry, halTargetOptions);
       break;
+    }
+    if (halCompileTo == IREE::HAL::PipelinePhase::End) {
+      const auto &laserOpts = LaserVLAOptions::FromFlags::get();
+      if (laserOpts.enable) {
+        IREE::LaserVLA::LaserVLAPipelineOptions lvOpts;
+        lvOpts.enable = true;
+        lvOpts.enablePdl = laserOpts.pdl;
+        lvOpts.quantTier = laserOpts.quantTier;
+        lvOpts.mxfp8MinM = laserOpts.mxfp8MinM;
+        lvOpts.batchSize = laserOpts.batchSize;
+        lvOpts.gpuSpecPath = laserOpts.gpuSpec;
+        lvOpts.planOutPath = laserOpts.planOut;
+        lvOpts.forbidLlvmgpuPtx = laserOpts.forbidLlvmgpuPtx;
+        IREE::LaserVLA::buildLaserVLAHalPassPipeline(passManager, lvOpts);
+      }
     }
     if (hooks.afterPhase) {
       hooks.afterPhase(IREEVMPipelinePhase::HAL, passManager);
@@ -509,6 +569,9 @@ void buildDefaultIREEVMTransformPassPipeline(OpPassManager &passManager) {
 }
 
 void registerIREEVMTransformPassPipeline() {
+  // Ensure Laser-VLA CLI flags are registered before argument parsing.
+  (void)LaserVLAOptions::FromFlags::get();
+
   PassPipelineRegistration<> transformPassPipeline(
       "iree-transformation-pipeline",
       "Runs the full IREE input to VM transformation pipeline",

@@ -11,6 +11,7 @@
 
 #include "iree/base/api.h"
 #include "iree/hal/drivers/cuda/cuda_buffer.h"
+#include "iree/hal/drivers/cuda/cuda_device.h"
 #include "iree/hal/drivers/cuda/cuda_dynamic_symbols.h"
 #include "iree/hal/drivers/cuda/cuda_status_util.h"
 #include "iree/hal/drivers/cuda/native_executable.h"
@@ -20,7 +21,7 @@
 
 // The maximal number of CUDA graph nodes that can run concurrently between
 // barriers.
-#define IREE_HAL_CUDA_MAX_CONCURRENT_GRAPH_NODE_COUNT 32
+#define IREE_HAL_CUDA_MAX_CONCURRENT_GRAPH_NODE_COUNT 256
 
 // Command buffer implementation that directly records into CUDA graphs.
 // The command buffer records the commands on the calling thread without
@@ -47,6 +48,24 @@ typedef struct iree_hal_cuda_graph_command_buffer_t {
   // The CUDA graph under construction.
   CUgraph cu_graph;
   CUgraphExec cu_graph_exec;
+  // Pre-allocated scratch non-blocking stream used to capture custom child
+  // graphs (cuStreamBeginCapture -> cuGraphAddChildGraphNode).
+  CUstream scratch_capture_stream;
+  CUresult (*pfn_cuStreamBeginCapture)(CUstream, CUstreamCaptureMode);
+  CUresult (*pfn_cuStreamBeginCaptureToGraph)(CUstream, CUgraph,
+                                              const CUgraphNode*,
+                                              const void*, size_t,
+                                              CUstreamCaptureMode);
+  CUresult (*pfn_cuStreamGetCaptureInfo)(CUstream, CUstreamCaptureStatus*,
+                                           cuuint64_t*, CUgraph*,
+                                           const CUgraphNode**, size_t*);
+  CUresult (*pfn_cuStreamEndCapture)(CUstream, CUgraph*);
+  CUresult (*pfn_cuGraphAddChildGraphNode)(CUgraphNode*, CUgraph,
+                                           const CUgraphNode*, size_t, CUgraph);
+  CUresult (*pfn_cuGraphNodeGetType)(CUgraphNode, CUgraphNodeType*);
+  CUresult (*pfn_cuGraphKernelNodeGetParams)(CUgraphNode,
+                                             CUDA_KERNEL_NODE_PARAMS*);
+  CUresult (*pfn_cuGraphKernelNodeCopyAttributes)(CUgraphNode, CUgraphNode);
 
   // A node acting as a barrier for all commands added to the command buffer.
   CUgraphNode cu_barrier_node;
@@ -201,6 +220,15 @@ iree_status_t iree_hal_cuda_graph_command_buffer_create(
   command_buffer->cu_context = context;
   command_buffer->cu_graph = NULL;
   command_buffer->cu_graph_exec = NULL;
+  command_buffer->scratch_capture_stream = NULL;
+  command_buffer->pfn_cuStreamBeginCapture = NULL;
+  command_buffer->pfn_cuStreamBeginCaptureToGraph = NULL;
+  command_buffer->pfn_cuStreamGetCaptureInfo = NULL;
+  command_buffer->pfn_cuStreamEndCapture = NULL;
+  command_buffer->pfn_cuGraphAddChildGraphNode = NULL;
+  command_buffer->pfn_cuGraphNodeGetType = NULL;
+  command_buffer->pfn_cuGraphKernelNodeGetParams = NULL;
+  command_buffer->pfn_cuGraphKernelNodeCopyAttributes = NULL;
   command_buffer->cu_barrier_node = NULL;
   command_buffer->graph_node_count = 0;
 
@@ -248,6 +276,12 @@ static void iree_hal_cuda_graph_command_buffer_destroy(
     IREE_CUDA_IGNORE_ERROR(command_buffer->symbols,
                            cuGraphExecDestroy(command_buffer->cu_graph_exec));
     command_buffer->cu_graph_exec = NULL;
+  }
+  if (command_buffer->scratch_capture_stream != NULL) {
+    IREE_CUDA_IGNORE_ERROR(
+        command_buffer->symbols,
+        cuStreamDestroy(command_buffer->scratch_capture_stream));
+    command_buffer->scratch_capture_stream = NULL;
   }
   command_buffer->cu_barrier_node = NULL;
   command_buffer->graph_node_count = 0;
@@ -548,8 +582,9 @@ static iree_status_t iree_hal_cuda_graph_command_buffer_fill_buffer(
 
   if (command_buffer->graph_node_count >=
       IREE_HAL_CUDA_MAX_CONCURRENT_GRAPH_NODE_COUNT) {
-    return iree_make_status(IREE_STATUS_OUT_OF_RANGE,
-                            "exceeded max concurrent node limit");
+    IREE_RETURN_AND_END_ZONE_IF_ERROR(
+        z0, iree_hal_cuda_graph_command_buffer_execution_barrier_internal(
+                command_buffer));
   }
 
   size_t dependency_count = command_buffer->cu_barrier_node ? 1 : 0;
@@ -613,8 +648,9 @@ static iree_status_t iree_hal_cuda_graph_command_buffer_update_buffer(
 
   if (command_buffer->graph_node_count >=
       IREE_HAL_CUDA_MAX_CONCURRENT_GRAPH_NODE_COUNT) {
-    return iree_make_status(IREE_STATUS_OUT_OF_RANGE,
-                            "exceeded max concurrent node limit");
+    IREE_RETURN_AND_END_ZONE_IF_ERROR(
+        z0, iree_hal_cuda_graph_command_buffer_execution_barrier_internal(
+                command_buffer));
   }
 
   size_t dependency_count = command_buffer->cu_barrier_node ? 1 : 0;
@@ -674,8 +710,9 @@ static iree_status_t iree_hal_cuda_graph_command_buffer_copy_buffer(
 
   if (command_buffer->graph_node_count >=
       IREE_HAL_CUDA_MAX_CONCURRENT_GRAPH_NODE_COUNT) {
-    return iree_make_status(IREE_STATUS_OUT_OF_RANGE,
-                            "exceeded max concurrent node limit");
+    IREE_RETURN_AND_END_ZONE_IF_ERROR(
+        z0, iree_hal_cuda_graph_command_buffer_execution_barrier_internal(
+                command_buffer));
   }
 
   size_t dependency_count = command_buffer->cu_barrier_node ? 1 : 0;
@@ -744,6 +781,7 @@ static iree_status_t iree_hal_cuda_graph_command_buffer_dispatch(
   IREE_RETURN_AND_END_ZONE_IF_ERROR(
       z0, iree_hal_cuda_native_executable_lookup_kernel_params(
               executable, export_ordinal, &kernel_params));
+  iree_hal_cuda_record_llvmgpu_dispatch();
 
   IREE_CUDA_GRAPH_COMMAND_BUFFER_TRACE_ZONE_BEGIN_EXTERNAL(
       command_buffer, IREE_HAL_STREAM_TRACING_VERBOSITY_FINE,
@@ -830,8 +868,9 @@ static iree_status_t iree_hal_cuda_graph_command_buffer_dispatch(
 
   if (command_buffer->graph_node_count >=
       IREE_HAL_CUDA_MAX_CONCURRENT_GRAPH_NODE_COUNT) {
-    return iree_make_status(IREE_STATUS_OUT_OF_RANGE,
-                            "exceeded max concurrent node limit");
+    IREE_RETURN_AND_END_ZONE_IF_ERROR(
+        z0, iree_hal_cuda_graph_command_buffer_execution_barrier_internal(
+                command_buffer));
   }
 
   size_t dependency_count = command_buffer->cu_barrier_node ? 1 : 0;
@@ -847,6 +886,297 @@ static iree_status_t iree_hal_cuda_graph_command_buffer_dispatch(
       command_buffer, IREE_HAL_STREAM_TRACING_VERBOSITY_FINE);
   IREE_TRACE_ZONE_END(z0);
   return iree_ok_status();
+}
+
+iree_status_t iree_hal_cuda_graph_command_buffer_exec_custom(
+    iree_hal_command_buffer_t* base_command_buffer,
+    iree_hal_cuda_custom_dispatch_fn_t dispatch_fn, void* user_data,
+    iree_host_size_t retained_buffer_count,
+    iree_hal_buffer_t* const* retained_buffers) {
+  IREE_ASSERT_ARGUMENT(base_command_buffer);
+  IREE_ASSERT_ARGUMENT(dispatch_fn);
+  iree_hal_cuda_graph_command_buffer_t* command_buffer =
+      iree_hal_cuda_graph_command_buffer_cast(base_command_buffer);
+  IREE_TRACE_ZONE_BEGIN(z0);
+
+  IREE_RETURN_AND_END_ZONE_IF_ERROR(
+      z0, iree_hal_cuda_graph_command_buffer_flush_collectives(command_buffer));
+
+  if (retained_buffer_count > 0 && retained_buffers != NULL &&
+      command_buffer->resource_set != NULL) {
+    IREE_RETURN_AND_END_ZONE_IF_ERROR(
+        z0, iree_hal_resource_set_insert(command_buffer->resource_set,
+                                         retained_buffer_count,
+                                         retained_buffers));
+  }
+
+  // Custom kernels may share runtime-managed scratch workspaces (e.g.
+  // cuBLASLt workspace bound to scratch_capture_stream); serialize concurrent
+  // custom nodes in non-whole-graph mode to prevent workspace races.
+  if (command_buffer->graph_node_count > 0) {
+    IREE_RETURN_AND_END_ZONE_IF_ERROR(
+        z0, iree_hal_cuda_graph_command_buffer_execution_barrier_internal(
+                command_buffer));
+  }
+
+  IREE_CUDA_RETURN_AND_END_ZONE_IF_ERROR(
+      z0, command_buffer->symbols,
+      cuCtxPushCurrent(command_buffer->cu_context), "cuCtxPushCurrent");
+
+  iree_status_t status = iree_ok_status();
+  if (!command_buffer->pfn_cuStreamBeginCapture) {
+    void* pfn_begin = NULL;
+    void* pfn_end = NULL;
+    void* pfn_child = NULL;
+    status = IREE_CURESULT_TO_STATUS(
+        command_buffer->symbols,
+        cuGetProcAddress("cuStreamBeginCapture", &pfn_begin, 11030, 0));
+    if (iree_status_is_ok(status)) {
+      status = IREE_CURESULT_TO_STATUS(
+          command_buffer->symbols,
+          cuGetProcAddress("cuStreamEndCapture", &pfn_end, 11030, 0));
+    }
+    if (iree_status_is_ok(status)) {
+      status = IREE_CURESULT_TO_STATUS(
+          command_buffer->symbols,
+          cuGetProcAddress("cuGraphAddChildGraphNode", &pfn_child, 11030, 0));
+    }
+    void* pfn_node_type = NULL;
+    void* pfn_kparams = NULL;
+    if (iree_status_is_ok(status)) {
+      status = IREE_CURESULT_TO_STATUS(
+          command_buffer->symbols,
+          cuGetProcAddress("cuGraphNodeGetType", &pfn_node_type, 11030, 0));
+    }
+    if (iree_status_is_ok(status)) {
+      status = IREE_CURESULT_TO_STATUS(
+          command_buffer->symbols,
+          cuGetProcAddress("cuGraphKernelNodeGetParams", &pfn_kparams, 11030,
+                           0));
+    }
+    if (iree_status_is_ok(status)) {
+      command_buffer->pfn_cuStreamBeginCapture =
+          (CUresult(*)(CUstream, CUstreamCaptureMode))pfn_begin;
+      command_buffer->pfn_cuStreamEndCapture =
+          (CUresult(*)(CUstream, CUgraph*))pfn_end;
+      command_buffer->pfn_cuGraphAddChildGraphNode =
+          (CUresult(*)(CUgraphNode*, CUgraph, const CUgraphNode*, size_t,
+                       CUgraph))pfn_child;
+      command_buffer->pfn_cuGraphNodeGetType =
+          (CUresult(*)(CUgraphNode, CUgraphNodeType*))pfn_node_type;
+      command_buffer->pfn_cuGraphKernelNodeGetParams =
+          (CUresult(*)(CUgraphNode, CUDA_KERNEL_NODE_PARAMS*))pfn_kparams;
+      void* pfn_b2g = NULL;
+      void* pfn_info = NULL;
+      void* pfn_copy_attr = NULL;
+      if (command_buffer->symbols->cuGetProcAddress(
+              "cuStreamBeginCaptureToGraph", &pfn_b2g, 12030, 0) ==
+              CUDA_SUCCESS &&
+          pfn_b2g != NULL &&
+          command_buffer->symbols->cuGetProcAddress(
+              "cuStreamGetCaptureInfo", &pfn_info, 11030, 0) ==
+              CUDA_SUCCESS &&
+          pfn_info != NULL) {
+        command_buffer->pfn_cuStreamBeginCaptureToGraph =
+            (CUresult(*)(CUstream, CUgraph, const CUgraphNode*, const void*,
+                         size_t, CUstreamCaptureMode))pfn_b2g;
+        command_buffer->pfn_cuStreamGetCaptureInfo =
+            (CUresult(*)(CUstream, CUstreamCaptureStatus*, cuuint64_t*,
+                         CUgraph*, const CUgraphNode**, size_t*))pfn_info;
+      }
+      if (command_buffer->symbols->cuGetProcAddress(
+              "cuGraphKernelNodeCopyAttributes", &pfn_copy_attr, 11000, 0) ==
+              CUDA_SUCCESS &&
+          pfn_copy_attr != NULL) {
+        command_buffer->pfn_cuGraphKernelNodeCopyAttributes =
+            (CUresult(*)(CUgraphNode, CUgraphNode))pfn_copy_attr;
+      }
+    }
+  }
+
+  if (iree_status_is_ok(status) &&
+      command_buffer->scratch_capture_stream == NULL) {
+    status = IREE_CURESULT_TO_STATUS(
+        command_buffer->symbols,
+        cuStreamCreate(&command_buffer->scratch_capture_stream,
+                       CU_STREAM_NON_BLOCKING));
+  }
+
+  if (iree_status_is_ok(status) &&
+      command_buffer->graph_node_count >=
+          IREE_HAL_CUDA_MAX_CONCURRENT_GRAPH_NODE_COUNT) {
+    status = iree_hal_cuda_graph_command_buffer_execution_barrier_internal(
+        command_buffer);
+  }
+
+  if (iree_status_is_ok(status) &&
+      command_buffer->pfn_cuStreamBeginCaptureToGraph != NULL &&
+      command_buffer->pfn_cuStreamGetCaptureInfo != NULL) {
+    size_t dependency_count = command_buffer->cu_barrier_node ? 1 : 0;
+    const CUgraphNode* deps =
+        dependency_count ? &command_buffer->cu_barrier_node : NULL;
+    CUresult begin_res = command_buffer->pfn_cuStreamBeginCaptureToGraph(
+        command_buffer->scratch_capture_stream, command_buffer->cu_graph, deps,
+        NULL, dependency_count, CU_STREAM_CAPTURE_MODE_THREAD_LOCAL);
+    if (begin_res != CUDA_SUCCESS) {
+      status = iree_hal_cuda_result_to_status(
+          command_buffer->symbols, begin_res, __FILE__, __LINE__);
+    } else {
+      status = dispatch_fn(command_buffer->scratch_capture_stream, user_data);
+      CUstreamCaptureStatus cap_status = CU_STREAM_CAPTURE_STATUS_NONE;
+      const CUgraphNode* leaf_deps = NULL;
+      size_t num_leaf_deps = 0;
+      CUresult info_res = command_buffer->pfn_cuStreamGetCaptureInfo(
+          command_buffer->scratch_capture_stream, &cap_status, NULL, NULL,
+          &leaf_deps, &num_leaf_deps);
+      CUgraph captured = NULL;
+      CUresult end_res = command_buffer->pfn_cuStreamEndCapture(
+          command_buffer->scratch_capture_stream, &captured);
+      if (iree_status_is_ok(status)) {
+        if (info_res != CUDA_SUCCESS) {
+          status = iree_hal_cuda_result_to_status(
+              command_buffer->symbols, info_res, __FILE__, __LINE__);
+        } else if (end_res != CUDA_SUCCESS) {
+          status = iree_hal_cuda_result_to_status(
+              command_buffer->symbols, end_res, __FILE__, __LINE__);
+        } else if (num_leaf_deps == 1 && leaf_deps != NULL &&
+                   leaf_deps[0] != NULL &&
+                   leaf_deps[0] != command_buffer->cu_barrier_node) {
+          command_buffer
+              ->cu_graph_nodes[command_buffer->graph_node_count++] =
+              leaf_deps[0];
+        } else {
+          CUgraphNode empty_node = NULL;
+          const CUgraphNode* join_deps = num_leaf_deps > 0 ? leaf_deps : deps;
+          size_t join_count =
+              num_leaf_deps > 0 ? num_leaf_deps : dependency_count;
+          CUresult emp_res = command_buffer->symbols->cuGraphAddEmptyNode(
+              &empty_node, command_buffer->cu_graph, join_deps, join_count);
+          if (emp_res != CUDA_SUCCESS) {
+            status = iree_hal_cuda_result_to_status(
+                command_buffer->symbols, emp_res, __FILE__, __LINE__);
+          } else {
+            command_buffer
+                ->cu_graph_nodes[command_buffer->graph_node_count++] =
+                empty_node;
+          }
+        }
+      }
+    }
+    IREE_TRACE_ZONE_END(z0);
+    return status;
+  }
+
+  CUgraph child_graph = NULL;
+  if (iree_status_is_ok(status)) {
+    CUresult begin_res = command_buffer->pfn_cuStreamBeginCapture(
+        command_buffer->scratch_capture_stream,
+        CU_STREAM_CAPTURE_MODE_THREAD_LOCAL);
+    if (begin_res != CUDA_SUCCESS) {
+      status = iree_hal_cuda_result_to_status(
+          command_buffer->symbols, begin_res, __FILE__, __LINE__);
+    } else {
+      status = dispatch_fn(command_buffer->scratch_capture_stream, user_data);
+      CUgraph captured = NULL;
+      CUresult end_res = command_buffer->pfn_cuStreamEndCapture(
+          command_buffer->scratch_capture_stream, &captured);
+      if (iree_status_is_ok(status)) {
+        if (end_res != CUDA_SUCCESS) {
+          status = iree_hal_cuda_result_to_status(
+              command_buffer->symbols, end_res, __FILE__, __LINE__);
+        }
+        child_graph = captured;
+      } else if (captured != NULL) {
+        IREE_CUDA_IGNORE_ERROR(command_buffer->symbols,
+                               cuGraphDestroy(captured));
+      }
+    }
+  }
+
+  if (iree_status_is_ok(status) && child_graph != NULL) {
+    if (command_buffer->graph_node_count >=
+        IREE_HAL_CUDA_MAX_CONCURRENT_GRAPH_NODE_COUNT) {
+      status = iree_hal_cuda_graph_command_buffer_execution_barrier_internal(
+          command_buffer);
+    }
+    if (iree_status_is_ok(status)) {
+      size_t dependency_count = command_buffer->cu_barrier_node ? 1 : 0;
+      size_t child_node_count = 0;
+      CUgraphNode child_node_single = NULL;
+      bool added_flat_kernel = false;
+      if (command_buffer->symbols->cuGraphGetNodes(child_graph, NULL,
+                                                   &child_node_count) ==
+              CUDA_SUCCESS &&
+          child_node_count == 1) {
+        size_t count_got = 1;
+        CUDA_KERNEL_NODE_PARAMS kparams;
+        CUgraphNodeType ntype = CU_GRAPH_NODE_TYPE_EMPTY;
+        if (command_buffer->symbols->cuGraphGetNodes(child_graph,
+                                                     &child_node_single,
+                                                     &count_got) ==
+                CUDA_SUCCESS &&
+            count_got == 1 &&
+            command_buffer->pfn_cuGraphNodeGetType(child_node_single, &ntype) ==
+                CUDA_SUCCESS &&
+            ntype == CU_GRAPH_NODE_TYPE_KERNEL &&
+            command_buffer->pfn_cuGraphKernelNodeGetParams(child_node_single,
+                                                           &kparams) ==
+                CUDA_SUCCESS &&
+            kparams.extra == NULL) {
+          CUgraphNode new_node = NULL;
+          CUresult add_k = command_buffer->symbols->cuGraphAddKernelNode(
+              &new_node, command_buffer->cu_graph,
+              dependency_count ? &command_buffer->cu_barrier_node : NULL,
+              dependency_count, &kparams);
+          if (add_k == CUDA_SUCCESS && new_node != NULL) {
+            if (command_buffer->pfn_cuGraphKernelNodeCopyAttributes != NULL) {
+              (void)command_buffer->pfn_cuGraphKernelNodeCopyAttributes(
+                  new_node, child_node_single);
+            }
+            command_buffer
+                ->cu_graph_nodes[command_buffer->graph_node_count++] =
+                new_node;
+            added_flat_kernel = true;
+          }
+        }
+      }
+      if (!added_flat_kernel) {
+        CUgraphNode child_node = NULL;
+        CUresult add_res = command_buffer->pfn_cuGraphAddChildGraphNode(
+            &child_node, command_buffer->cu_graph,
+            &command_buffer->cu_barrier_node, dependency_count, child_graph);
+        if (add_res != CUDA_SUCCESS) {
+          status = iree_hal_cuda_result_to_status(
+              command_buffer->symbols, add_res, __FILE__, __LINE__);
+        } else {
+          // Materialize an explicit EmptyNode after the child graph while
+          // keeping graph_node_count incremented for subsequent barriers.
+          CUgraphNode empty_node = NULL;
+          CUresult emp_res = command_buffer->symbols->cuGraphAddEmptyNode(
+              &empty_node, command_buffer->cu_graph, &child_node, 1);
+          if (emp_res != CUDA_SUCCESS) {
+            status = iree_hal_cuda_result_to_status(
+                command_buffer->symbols, emp_res, __FILE__, __LINE__);
+          } else {
+            command_buffer
+                ->cu_graph_nodes[command_buffer->graph_node_count++] =
+                empty_node;
+          }
+        }
+      }
+    }
+  }
+  if (child_graph != NULL) {
+    IREE_CUDA_IGNORE_ERROR(command_buffer->symbols,
+                           cuGraphDestroy(child_graph));
+  }
+
+  CUcontext popped_ctx = NULL;
+  IREE_CUDA_IGNORE_ERROR(command_buffer->symbols,
+                         cuCtxPopCurrent(&popped_ctx));
+
+  IREE_TRACE_ZONE_END(z0);
+  return status;
 }
 
 static const iree_hal_command_buffer_vtable_t

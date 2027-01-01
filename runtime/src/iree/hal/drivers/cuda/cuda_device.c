@@ -107,6 +107,12 @@ typedef struct iree_hal_cuda_device_t {
   iree_hal_channel_provider_t* channel_provider;
 
   iree_hal_device_topology_info_t topology_info;
+
+  // Whole-invocation CUDA Graph capture state.
+  bool is_capturing;
+  CUresult (*pfn_cuStreamBeginCapture)(CUstream, CUstreamCaptureMode);
+  CUresult (*pfn_cuStreamEndCapture)(CUstream, CUgraph*);
+  CUgraphExec external_captured_graph_exec;
 } iree_hal_cuda_device_t;
 
 static const iree_hal_device_vtable_t iree_hal_cuda_device_vtable;
@@ -459,6 +465,10 @@ static iree_status_t iree_hal_cuda_device_create_internal(
   device->cu_device = cu_device;
   device->dispatch_cu_stream = dispatch_stream;
   device->host_allocator = host_allocator;
+  device->is_capturing = false;
+  device->pfn_cuStreamBeginCapture = NULL;
+  device->pfn_cuStreamEndCapture = NULL;
+  device->external_captured_graph_exec = NULL;
 
   iree_hal_cuda_deferred_work_queue_device_interface_t* device_interface;
   iree_status_t status = iree_allocator_malloc(
@@ -651,6 +661,178 @@ const iree_hal_cuda_dynamic_symbols_t* iree_hal_cuda_device_dynamic_symbols(
   return device->cuda_symbols;
 }
 
+bool iree_hal_cuda_device_is_capturing(iree_hal_device_t* base_device) {
+  if (!base_device) return false;
+  iree_hal_cuda_device_t* device =
+      iree_hal_cuda_device_cast_unsafe(base_device);
+  return device->is_capturing;
+}
+
+static iree_atomic_int64_t g_iree_hal_cuda_llvmgpu_dispatch_count =
+    IREE_ATOMIC_VAR_INIT(0);
+
+void iree_hal_cuda_reset_llvmgpu_dispatch_count(void) {
+  iree_atomic_store(&g_iree_hal_cuda_llvmgpu_dispatch_count, 0,
+                    iree_memory_order_relaxed);
+}
+
+void iree_hal_cuda_record_llvmgpu_dispatch(void) {
+  iree_atomic_fetch_add(&g_iree_hal_cuda_llvmgpu_dispatch_count, 1,
+                        iree_memory_order_relaxed);
+}
+
+uint64_t iree_hal_cuda_llvmgpu_dispatch_count(void) {
+  int64_t v = iree_atomic_load(&g_iree_hal_cuda_llvmgpu_dispatch_count,
+                               iree_memory_order_relaxed);
+  return v > 0 ? (uint64_t)v : 0;
+}
+
+CUstream iree_hal_cuda_device_dispatch_stream(iree_hal_device_t* base_device) {
+  if (!base_device) return NULL;
+  iree_hal_cuda_device_t* device =
+      iree_hal_cuda_device_cast_unsafe(base_device);
+  return device->dispatch_cu_stream;
+}
+
+iree_status_t iree_hal_cuda_device_capture_begin(
+    iree_hal_device_t* base_device) {
+  iree_hal_cuda_device_t* device = iree_hal_cuda_device_cast(base_device);
+  if (device->is_capturing) {
+    return iree_make_status(IREE_STATUS_FAILED_PRECONDITION,
+                            "CUDA whole-graph capture already in progress");
+  }
+  const iree_hal_cuda_dynamic_symbols_t* symbols = device->cuda_symbols;
+  IREE_RETURN_IF_ERROR(IREE_CURESULT_TO_STATUS(
+      symbols, cuCtxPushCurrent(device->cu_context), "cuCtxPushCurrent"));
+
+  iree_status_t status = iree_hal_deferred_work_queue_issue(device->work_queue);
+  if (iree_status_is_ok(status)) {
+    status = IREE_CURESULT_TO_STATUS(
+        symbols, cuStreamSynchronize(device->dispatch_cu_stream),
+        "cuStreamSynchronize");
+  }
+
+  if (iree_status_is_ok(status) && !device->pfn_cuStreamBeginCapture) {
+    void* pfn_begin = NULL;
+    void* pfn_end = NULL;
+    status = IREE_CURESULT_TO_STATUS(
+        symbols,
+        cuGetProcAddress("cuStreamBeginCapture", &pfn_begin, 11030, 0));
+    if (iree_status_is_ok(status)) {
+      status = IREE_CURESULT_TO_STATUS(
+          symbols, cuGetProcAddress("cuStreamEndCapture", &pfn_end, 11030, 0));
+    }
+    if (iree_status_is_ok(status)) {
+      device->pfn_cuStreamBeginCapture =
+          (CUresult(*)(CUstream, CUstreamCaptureMode))pfn_begin;
+      device->pfn_cuStreamEndCapture = (CUresult(*)(CUstream, CUgraph*))pfn_end;
+    }
+  }
+
+  if (iree_status_is_ok(status)) {
+    CUresult res = device->pfn_cuStreamBeginCapture(
+        device->dispatch_cu_stream, CU_STREAM_CAPTURE_MODE_RELAXED);
+    if (res != CUDA_SUCCESS) {
+      status = iree_hal_cuda_result_to_status(symbols, res, __FILE__, __LINE__);
+    } else {
+      device->is_capturing = true;
+    }
+  }
+
+  CUcontext popped_ctx = NULL;
+  IREE_CUDA_IGNORE_ERROR(symbols, cuCtxPopCurrent(&popped_ctx));
+  return status;
+}
+
+iree_status_t iree_hal_cuda_device_capture_end(iree_hal_device_t* base_device,
+                                               CUgraphExec* out_graph_exec) {
+  return iree_hal_cuda_device_capture_end_inspect(base_device, out_graph_exec,
+                                                   NULL, NULL);
+}
+
+iree_status_t iree_hal_cuda_device_capture_end_inspect(
+    iree_hal_device_t* base_device, CUgraphExec* out_graph_exec,
+    iree_hal_cuda_graph_inspector_t inspect, void* user_data) {
+  if (out_graph_exec) *out_graph_exec = NULL;
+  iree_hal_cuda_device_t* device = iree_hal_cuda_device_cast(base_device);
+  if (!device->is_capturing) {
+    return iree_make_status(IREE_STATUS_FAILED_PRECONDITION,
+                            "CUDA whole-graph capture not active");
+  }
+  device->is_capturing = false;
+
+  const iree_hal_cuda_dynamic_symbols_t* symbols = device->cuda_symbols;
+  IREE_RETURN_IF_ERROR(IREE_CURESULT_TO_STATUS(
+      symbols, cuCtxPushCurrent(device->cu_context), "cuCtxPushCurrent"));
+
+  CUgraph captured_graph = NULL;
+  iree_status_t status = iree_ok_status();
+  CUresult end_res = device->pfn_cuStreamEndCapture(device->dispatch_cu_stream,
+                                                    &captured_graph);
+  if (end_res != CUDA_SUCCESS) {
+    status = iree_hal_cuda_result_to_status(symbols, end_res, __FILE__, __LINE__);
+  }
+
+  if (iree_status_is_ok(status) && captured_graph && inspect) {
+    status = inspect(captured_graph, user_data);
+  }
+  if (iree_status_is_ok(status) && captured_graph != NULL && out_graph_exec) {
+    CUgraphExec exec = NULL;
+    status = IREE_CURESULT_TO_STATUS(
+        symbols, cuGraphInstantiate(&exec, captured_graph, NULL, NULL, 0),
+        "cuGraphInstantiate");
+    if (iree_status_is_ok(status)) {
+      *out_graph_exec = exec;
+    }
+  }
+  if (captured_graph != NULL) {
+    IREE_CUDA_IGNORE_ERROR(symbols, cuGraphDestroy(captured_graph));
+  }
+
+  CUcontext popped_ctx = NULL;
+  IREE_CUDA_IGNORE_ERROR(symbols, cuCtxPopCurrent(&popped_ctx));
+  return status;
+}
+
+iree_status_t iree_hal_cuda_device_capture_launch(iree_hal_device_t* base_device,
+                                                  CUgraphExec graph_exec,
+                                                  bool sync_stream) {
+  if (!graph_exec) {
+    return iree_make_status(IREE_STATUS_INVALID_ARGUMENT,
+                            "null CUgraphExec in capture_launch");
+  }
+  iree_hal_cuda_device_t* device = iree_hal_cuda_device_cast(base_device);
+  const iree_hal_cuda_dynamic_symbols_t* symbols = device->cuda_symbols;
+  IREE_RETURN_IF_ERROR(IREE_CURESULT_TO_STATUS(
+      symbols, cuCtxPushCurrent(device->cu_context), "cuCtxPushCurrent"));
+
+  iree_status_t status = IREE_CURESULT_TO_STATUS(
+      symbols, cuGraphLaunch(graph_exec, device->dispatch_cu_stream),
+      "cuGraphLaunch");
+  if (iree_status_is_ok(status) && sync_stream) {
+    status = IREE_CURESULT_TO_STATUS(
+        symbols, cuStreamSynchronize(device->dispatch_cu_stream),
+        "cuStreamSynchronize");
+  }
+
+  CUcontext popped_ctx = NULL;
+  IREE_CUDA_IGNORE_ERROR(symbols, cuCtxPopCurrent(&popped_ctx));
+  return status;
+}
+
+void iree_hal_cuda_device_capture_destroy(iree_hal_device_t* base_device,
+                                          CUgraphExec graph_exec) {
+  if (!base_device || !graph_exec) return;
+  iree_hal_cuda_device_t* device = iree_hal_cuda_device_cast(base_device);
+  const iree_hal_cuda_dynamic_symbols_t* symbols = device->cuda_symbols;
+  CUcontext popped_ctx = NULL;
+  CUresult push_res = symbols->cuCtxPushCurrent(device->cu_context);
+  IREE_CUDA_IGNORE_ERROR(symbols, cuGraphExecDestroy(graph_exec));
+  if (push_res == CUDA_SUCCESS) {
+    IREE_CUDA_IGNORE_ERROR(symbols, cuCtxPopCurrent(&popped_ctx));
+  }
+}
+
 static void iree_hal_cuda_device_clear_topology_info(
     iree_hal_cuda_device_t* device) {
   if (device->frontier_tracker) {
@@ -692,6 +874,12 @@ static void iree_hal_cuda_device_destroy(iree_hal_device_t* base_device) {
   }
   if (device->device_event_pool) {
     iree_hal_cuda_event_pool_release(device->device_event_pool);
+  }
+
+  if (device->external_captured_graph_exec) {
+    IREE_CUDA_IGNORE_ERROR(
+        symbols, cuGraphExecDestroy(device->external_captured_graph_exec));
+    device->external_captured_graph_exec = NULL;
   }
 
   IREE_CUDA_IGNORE_ERROR(symbols, cuStreamDestroy(device->dispatch_cu_stream));
@@ -947,6 +1135,18 @@ static iree_status_t iree_hal_cuda_device_create_command_buffer(
     iree_hal_command_buffer_t** out_command_buffer) {
   iree_hal_cuda_device_t* device = iree_hal_cuda_device_cast(base_device);
 
+  if (device->is_capturing) {
+    if (binding_capacity > 0) {
+      return iree_hal_deferred_command_buffer_create(
+          iree_hal_device_allocator(base_device), mode, command_categories,
+          queue_affinity, binding_capacity, &device->block_pool,
+          iree_hal_device_host_allocator(base_device), out_command_buffer);
+    }
+    return iree_hal_cuda_device_create_stream_command_buffer(
+        base_device, mode, command_categories, binding_capacity,
+        out_command_buffer);
+  }
+
   switch (device->params.command_buffer_mode) {
     case IREE_HAL_CUDA_COMMAND_BUFFER_MODE_GRAPH: {
       // TODO(indirect-cmd): when we can record indirect graphs we won't need
@@ -966,10 +1166,17 @@ static iree_status_t iree_hal_cuda_device_create_command_buffer(
       }
     }
     case IREE_HAL_CUDA_COMMAND_BUFFER_MODE_STREAM: {
-      return iree_hal_deferred_command_buffer_create(
-          iree_hal_device_allocator(base_device), mode, command_categories,
-          queue_affinity, binding_capacity, &device->block_pool,
-          iree_hal_device_host_allocator(base_device), out_command_buffer);
+      if (binding_capacity > 0) {
+        return iree_hal_deferred_command_buffer_create(
+            iree_hal_device_allocator(base_device), mode, command_categories,
+            queue_affinity, binding_capacity, &device->block_pool,
+            iree_hal_device_host_allocator(base_device), out_command_buffer);
+      }
+      return iree_hal_cuda_graph_command_buffer_create(
+          iree_hal_device_allocator(base_device), device->cuda_symbols,
+          device->tracing_context, device->cu_context, mode,
+          command_categories, queue_affinity, binding_capacity,
+          &device->block_pool, device->host_allocator, out_command_buffer);
     }
     default: {
       return iree_make_status(IREE_STATUS_INVALID_ARGUMENT,
@@ -1176,6 +1383,53 @@ static iree_status_t iree_hal_cuda_device_queue_execute(
   iree_hal_cuda_device_t* device = iree_hal_cuda_device_cast(base_device);
   IREE_TRACE_ZONE_BEGIN(z0);
 
+  if (device->is_capturing) {
+    iree_status_t status = iree_hal_semaphore_list_wait(
+        wait_semaphore_list, iree_infinite_timeout(),
+        IREE_ASYNC_WAIT_FLAG_NONE);
+    if (iree_status_is_ok(status) && command_buffer != NULL &&
+        !iree_hal_cuda_stream_command_buffer_isa(command_buffer)) {
+      status = IREE_CURESULT_TO_STATUS(device->cuda_symbols,
+                                       cuCtxPushCurrent(device->cu_context),
+                                       "cuCtxPushCurrent");
+      if (iree_status_is_ok(status)) {
+        if (iree_hal_deferred_command_buffer_isa(command_buffer)) {
+          iree_hal_command_buffer_t* stream_cb = NULL;
+          status = iree_hal_cuda_device_create_stream_command_buffer(
+              base_device, iree_hal_command_buffer_mode(command_buffer),
+              iree_hal_command_buffer_allowed_categories(command_buffer),
+              /*binding_capacity=*/0, &stream_cb);
+          if (iree_status_is_ok(status)) {
+            status = iree_hal_deferred_command_buffer_apply(
+                command_buffer, stream_cb, binding_table);
+          }
+          iree_hal_command_buffer_release(stream_cb);
+        } else {
+          CUgraphExec exec =
+              iree_hal_cuda_graph_command_buffer_handle(command_buffer);
+          status = IREE_CURESULT_TO_STATUS(
+              device->cuda_symbols,
+              cuGraphLaunch(exec, device->dispatch_cu_stream));
+        }
+        CUcontext popped_ctx = NULL;
+        IREE_CUDA_IGNORE_ERROR(device->cuda_symbols,
+                               cuCtxPopCurrent(&popped_ctx));
+      }
+    }
+    if (iree_status_is_ok(status)) {
+      status = iree_hal_semaphore_list_signal(signal_semaphore_list,
+                                              /*frontier=*/NULL);
+    }
+    if (iree_status_is_ok(status)) {
+      iree_hal_cuda_device_advance_frontier(device);
+    } else {
+      iree_hal_semaphore_list_fail(signal_semaphore_list,
+                                   iree_status_clone(status));
+    }
+    IREE_TRACE_ZONE_END(z0);
+    return status;
+  }
+
   iree_status_t status = iree_hal_deferred_work_queue_enqueue(
       device->work_queue, iree_hal_cuda_device_collect_tracing_context,
       device->tracing_context, wait_semaphore_list, signal_semaphore_list,
@@ -1230,17 +1484,21 @@ static iree_status_t iree_hal_cuda_device_profiling_end(
 static iree_status_t iree_hal_cuda_device_external_capture_begin(
     iree_hal_device_t* base_device,
     const iree_hal_device_external_capture_options_t* options) {
-  (void)base_device;
   (void)options;
-  return iree_make_status(IREE_STATUS_UNIMPLEMENTED,
-                          "CUDA external capture not implemented");
+  iree_hal_cuda_device_t* device = iree_hal_cuda_device_cast(base_device);
+  if (device->external_captured_graph_exec) {
+    iree_hal_cuda_device_capture_destroy(base_device,
+                                         device->external_captured_graph_exec);
+    device->external_captured_graph_exec = NULL;
+  }
+  return iree_hal_cuda_device_capture_begin(base_device);
 }
 
 static iree_status_t iree_hal_cuda_device_external_capture_end(
     iree_hal_device_t* base_device) {
-  (void)base_device;
-  return iree_make_status(IREE_STATUS_UNIMPLEMENTED,
-                          "CUDA external capture not implemented");
+  iree_hal_cuda_device_t* device = iree_hal_cuda_device_cast(base_device);
+  return iree_hal_cuda_device_capture_end(
+      base_device, &device->external_captured_graph_exec);
 }
 
 static const iree_hal_device_vtable_t iree_hal_cuda_device_vtable = {
