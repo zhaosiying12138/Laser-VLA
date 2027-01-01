@@ -16,11 +16,14 @@ iree_cc_library(
   HDRS
     "Passes.h"
     "StaticFlow.h"
+    "FlowPrecision.h"
     "Passes.h.inc"
   SRCS
     "ConstantFoldPass.cpp"
+    "FlowPrecision.cpp"
     "LicmVlaPass.cpp"
     "Passes.cpp"
+    "QuantDomainPass.cpp"
     "StageFusionPass.cpp"
     "StateLiftPass.cpp"
     "VlaStructureLiftPass.cpp"

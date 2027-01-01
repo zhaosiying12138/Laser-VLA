@@ -11,6 +11,46 @@
 
 namespace mlir::iree_compiler::IREE::LaserVLA {
 
+int64_t getUnbakedBatchScale(mlir::ModuleOp moduleOp, int64_t batchSize) {
+  if (batchSize <= 1 || !moduleOp) {
+    return 1;
+  }
+  bool hasBakedBatch = false;
+  moduleOp.walk([&](Operation *op) {
+    if (hasBakedBatch) return;
+    if (op->getName().getStringRef() == "hal.tensor.import") {
+      for (Type rt : op->getResultTypes()) {
+        if (auto ty = dyn_cast<RankedTensorType>(rt)) {
+          if (ty.hasStaticShape() && ty.getRank() >= 2 &&
+              ty.getDimSize(0) >= batchSize &&
+              (ty.getDimSize(0) % batchSize) == 0) {
+            hasBakedBatch = true;
+            return;
+          }
+        }
+      }
+    }
+  });
+  if (!hasBakedBatch) {
+    for (Operation &op : moduleOp.getBody()->getOperations()) {
+      if (auto fn = dyn_cast<FunctionOpInterface>(op)) {
+        for (Type argTy : fn.getArgumentTypes()) {
+          if (auto ty = dyn_cast<RankedTensorType>(argTy)) {
+            if (ty.hasStaticShape() && ty.getRank() >= 2 &&
+                ty.getDimSize(0) >= batchSize &&
+                (ty.getDimSize(0) % batchSize) == 0) {
+              hasBakedBatch = true;
+              break;
+            }
+          }
+        }
+      }
+      if (hasBakedBatch) break;
+    }
+  }
+  return hasBakedBatch ? 1 : batchSize;
+}
+
 bool isBatchedContractionGenericOp(Operation *op, int64_t *outB, int64_t *outS,
                                    int64_t *outN, int64_t *outK,
                                    bool *outIsRank3, bool requireBf16) {
@@ -123,6 +163,13 @@ void buildLaserVLAOptimizationPipeline(OpPassManager &passManager,
     passManager.addPass(createVlaStructureLiftPass(opts));
   }
   passManager.addPass(createStateLiftPass());
+  {
+    QuantDomainPassOptions opts;
+    opts.quantTier = options.quantTier;
+    opts.mxfp8MinM = options.mxfp8MinM;
+    opts.batchSize = options.batchSize;
+    passManager.addPass(createQuantDomainPass(opts));
+  }
   passManager.addPass(createStageFusionPass());
 }
 

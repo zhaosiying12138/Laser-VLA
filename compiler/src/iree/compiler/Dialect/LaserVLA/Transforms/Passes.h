@@ -47,6 +47,8 @@ bool isBatchedContractionGenericOp(Operation *op, int64_t *outB = nullptr,
                                    bool *outIsRank3 = nullptr,
                                    bool requireBf16 = false);
 
+int64_t getUnbakedBatchScale(mlir::ModuleOp moduleOp, int64_t batchSize);
+
 } // namespace mlir::iree_compiler::IREE::LaserVLA
 
 #endif // IREE_COMPILER_DIALECT_LASERVLA_TRANSFORMS_PASSES_H_

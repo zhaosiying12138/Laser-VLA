@@ -60,4 +60,20 @@ def StageFusionPass :
   ];
 }
 
+def QuantDomainPass :
+    Pass<"laser-vla-quant-domain", "mlir::ModuleOp"> {
+  let summary = "Assigns BF16/MXFP8/NVFP4 quantization domains using algebraic OpContract and (M,N,K) sensitivity gating.";
+  let options = [
+    Option<"quantTier", "quant-tier", "std::string", "\"mxfp8\"",
+           "Quantization tier: bf16 | mxfp8 | nvfp4_mixed.">,
+    Option<"mxfp8MinM", "mxfp8-min-m", "int64_t", "64",
+           "Minimum effective M*B threshold for MXFP8 1x32 selection.">,
+    Option<"batchSize", "batch-size", "int64_t", "1",
+           "Static batch size B=N.">,
+  ];
+  let dependentDialects = [
+    "IREE::LaserVLA::VLA::VlaDialect",
+  ];
+}
+
 #endif // IREE_DIALECT_LASERVLA_PASSES
