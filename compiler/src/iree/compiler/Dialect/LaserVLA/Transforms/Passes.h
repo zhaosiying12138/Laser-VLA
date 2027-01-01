@@ -40,6 +40,13 @@ void buildLaserVLAOptimizationPipeline(OpPassManager &passManager,
 /// Registers all Laser-VLA passes and pipelines.
 void registerLaserVLAPasses();
 
+bool isBatchedContractionGenericOp(Operation *op, int64_t *outB = nullptr,
+                                   int64_t *outS = nullptr,
+                                   int64_t *outN = nullptr,
+                                   int64_t *outK = nullptr,
+                                   bool *outIsRank3 = nullptr,
+                                   bool requireBf16 = false);
+
 } // namespace mlir::iree_compiler::IREE::LaserVLA
 
 #endif // IREE_COMPILER_DIALECT_LASERVLA_TRANSFORMS_PASSES_H_

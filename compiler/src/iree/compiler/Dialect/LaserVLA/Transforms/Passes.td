@@ -51,4 +51,13 @@ def StateLiftPass :
   ];
 }
 
+def StageFusionPass :
+    Pass<"laser-vla-stage-fusion", "mlir::ModuleOp"> {
+  let summary = "Forms laser_sched.stage_region ops obeying 5 preconditions, 4 hard boundaries, escape-value promotion, and bidirectional provenance.";
+  let dependentDialects = [
+    "IREE::LaserVLA::Sched::LaserSchedDialect",
+    "IREE::LaserVLA::HAL::LaserHalDialect",
+  ];
+}
+
 #endif // IREE_DIALECT_LASERVLA_PASSES
