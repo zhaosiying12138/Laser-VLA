@@ -196,10 +196,42 @@ void buildLaserVLAOptimizationPipeline(OpPassManager &passManager,
     opts.gpuSpec = options.gpuSpecPath;
     passManager.addPass(createFormalVerifierPass(opts));
   }
+  {
+    PdlCascadePassOptions opts;
+    opts.enablePdl = options.enablePdl;
+    opts.gpuSpec = options.gpuSpecPath;
+    passManager.addPass(createPdlCascadePass(opts));
+  }
+  {
+    LowerLaserHalPassOptions opts;
+    opts.planOutPath = options.planOutPath;
+    opts.quantTier = options.quantTier;
+    opts.mxfp8MinM = options.mxfp8MinM;
+    opts.enablePdl = options.enablePdl;
+    opts.batchSize = options.batchSize;
+    opts.gpuSpec = options.gpuSpecPath;
+    opts.unwrapRegions = true;
+    opts.forbidLlvmgpuPtx = options.forbidLlvmgpuPtx;
+    opts.actionLoop = options.actionLoop;
+    passManager.addPass(createLowerLaserHalPass(opts));
+  }
+}
+
+void buildLaserVLAMidLevelPassPipeline(OpPassManager &passManager,
+                                       const LaserVLAPipelineOptions &options) {
+  buildLaserVLAPreGlobalOptPipeline(passManager, options);
+  buildLaserVLAOptimizationPipeline(passManager, options);
 }
 
 void registerLaserVLAPasses() {
   registerPasses();
+  PassPipelineRegistration<> midPipeline(
+      "iree-laser-vla-pipeline",
+      "Runs the full Laser-VLA mid-level optimization, DES planning, and verification pipeline.",
+      [](OpPassManager &pm) {
+        LaserVLAPipelineOptions opts;
+        buildLaserVLAMidLevelPassPipeline(pm, opts);
+      });
 }
 
 } // namespace mlir::iree_compiler::IREE::LaserVLA

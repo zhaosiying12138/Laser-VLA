@@ -108,6 +108,21 @@ def MegaKernelLiftPass :
   ];
 }
 
+def PdlCascadePass :
+    Pass<"laser-vla-pdl-cascade", "mlir::ModuleOp"> {
+  let summary = "Orthogonal SM120 Programmatic Dependent Launch cascade pass.";
+  let options = [
+    Option<"enablePdl", "enable-pdl", "bool", "false",
+           "Enable PDL cascade edges (Tier-2 Full-Stack).">,
+    Option<"gpuSpec", "gpu-spec", "std::string", "\"\"",
+           "GPU spec preset or JSON path.">,
+  ];
+  let dependentDialects = [
+    "IREE::LaserVLA::Sched::LaserSchedDialect",
+    "IREE::LaserVLA::HAL::LaserHalDialect",
+  ];
+}
+
 def OuterDesPlannerPass :
     Pass<"laser-vla-outer-des-planner", "mlir::ModuleOp"> {
   let summary = "4-channel DES planner + interval-graph StaticArenaPacker + BudgetBroker + vector-clock StaticBusWire pruning.";
@@ -129,6 +144,38 @@ def FormalVerifierPass :
   let options = [
     Option<"gpuSpec", "gpu-spec", "std::string", "\"\"",
            "GPU spec preset or JSON path.">,
+  ];
+}
+
+def LowerLaserHalPass :
+    Pass<"laser-vla-lower-hal", "mlir::ModuleOp"> {
+  let summary = "Splits Laser-VLA lowering (Path A hal.executable.source / IREE codegen vs Path B vm.import) and emits ExecutionPlan JSON.";
+  let options = [
+    Option<"planOutPath", "plan-out", "std::string", "\"\"",
+           "Output file path for ExecutionPlan JSON.">,
+    Option<"quantTier", "quant-tier", "std::string", "\"mxfp8\"",
+           "Quantization tier recorded in ExecutionPlan.">,
+    Option<"mxfp8MinM", "mxfp8-min-m", "int64_t", "64",
+           "Minimum M*B threshold for MXFP8 GEMM dispatch.">,
+    Option<"enablePdl", "enable-pdl", "bool", "false",
+           "Whether PDL is enabled in ExecutionPlan.">,
+    Option<"batchSize", "batch-size", "int64_t", "1",
+           "Static batch size B=N.">,
+    Option<"gpuSpec", "gpu-spec", "std::string", "\"\"",
+           "GPU spec preset or JSON path.">,
+    Option<"unwrapRegions", "unwrap-regions", "bool", "true",
+           "Unwrap stage_region/mega_kernel_region back to standard tensor/linalg ops for IREE Flow/Stream/HAL codegen.">,
+    Option<"forbidLlvmgpuPtx", "forbid-llvmgpu-ptx", "bool", "false",
+           "Fail loudly if any compute op targeting LLVMGPU PTX survives lowering.">,
+    Option<"actionLoop", "action-loop", "bool", "false",
+           "Lower qualifying iterative small-M scf.for loops into laser_action_loop_sm120.">,
+  ];
+  let dependentDialects = [
+    "IREE::Flow::FlowDialect",
+    "IREE::HAL::HALDialect",
+    "IREE::VM::VMDialect",
+    "mlir::linalg::LinalgDialect",
+    "mlir::tensor::TensorDialect",
   ];
 }
 

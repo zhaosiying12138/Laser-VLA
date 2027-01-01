@@ -37,6 +37,10 @@ void buildLaserVLAPreGlobalOptPipeline(OpPassManager &passManager,
 void buildLaserVLAOptimizationPipeline(OpPassManager &passManager,
                                        const LaserVLAPipelineOptions &options);
 
+/// Combined mid-level pipeline (Phases 1 + 2) for laser-vla-opt.
+void buildLaserVLAMidLevelPassPipeline(OpPassManager &passManager,
+                                       const LaserVLAPipelineOptions &options);
+
 /// Registers all Laser-VLA passes and pipelines.
 void registerLaserVLAPasses();
 
