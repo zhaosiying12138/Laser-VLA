@@ -185,6 +185,17 @@ void buildLaserVLAOptimizationPipeline(OpPassManager &passManager,
     opts.gpuSpec = options.gpuSpecPath;
     passManager.addPass(createMegaKernelLiftPass(opts));
   }
+  {
+    OuterDesPlannerPassOptions opts;
+    opts.gpuSpec = options.gpuSpecPath;
+    opts.batchSize = options.batchSize;
+    passManager.addPass(createOuterDesPlannerPass(opts));
+  }
+  {
+    FormalVerifierPassOptions opts;
+    opts.gpuSpec = options.gpuSpecPath;
+    passManager.addPass(createFormalVerifierPass(opts));
+  }
 }
 
 void registerLaserVLAPasses() {

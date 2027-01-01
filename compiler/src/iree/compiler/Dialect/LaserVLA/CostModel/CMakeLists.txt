@@ -7,10 +7,16 @@ iree_cc_library(
   HDRS
     "BlackwellCostModel.h"
     "BlackwellTileModel.h"
+    "DesPlanner.h"
+    "FormalVerifier.h"
     "KernelProvenanceRegistry.h"
+    "StaticArenaPacker.h"
   SRCS
     "BlackwellCostModel.cpp"
+    "DesPlanner.cpp"
+    "FormalVerifier.cpp"
     "KernelProvenanceRegistry.cpp"
+    "StaticArenaPacker.cpp"
   DEPS
     LLVMSupport
     MLIRIR

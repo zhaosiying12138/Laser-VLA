@@ -108,4 +108,28 @@ def MegaKernelLiftPass :
   ];
 }
 
+def OuterDesPlannerPass :
+    Pass<"laser-vla-outer-des-planner", "mlir::ModuleOp"> {
+  let summary = "4-channel DES planner + interval-graph StaticArenaPacker + BudgetBroker + vector-clock StaticBusWire pruning.";
+  let options = [
+    Option<"gpuSpec", "gpu-spec", "std::string", "\"\"",
+           "GPU spec preset or JSON path.">,
+    Option<"batchSize", "batch-size", "int64_t", "1",
+           "Static batch size B=N.">,
+  ];
+  let dependentDialects = [
+    "IREE::LaserVLA::Sched::LaserSchedDialect",
+    "IREE::LaserVLA::HAL::LaserHalDialect",
+  ];
+}
+
+def FormalVerifierPass :
+    Pass<"laser-vla-formal-verifier", "mlir::ModuleOp"> {
+  let summary = "Runs 4 formal verification gates trapping CE-1..CE-5 with fail-fast diagnostics.";
+  let options = [
+    Option<"gpuSpec", "gpu-spec", "std::string", "\"\"",
+           "GPU spec preset or JSON path.">,
+  ];
+}
+
 #endif // IREE_DIALECT_LASERVLA_PASSES
