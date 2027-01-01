@@ -76,4 +76,36 @@ def QuantDomainPass :
   ];
 }
 
+def KernelCandidateSearchPass :
+    Pass<"laser-vla-kernel-search", "mlir::ModuleOp"> {
+  let summary = "Evaluates SM120 BlackwellCostModel across multi-engine provenance registry and prunes to <= 3 Pareto candidates per subgraph.";
+  let options = [
+    Option<"quantTier", "quant-tier", "std::string", "\"mxfp8\"",
+           "Quantization tier: bf16 | mxfp8 | nvfp4_mixed.">,
+    Option<"mxfp8MinM", "mxfp8-min-m", "int64_t", "64",
+           "Minimum effective M*B for MXFP8.">,
+    Option<"batchSize", "batch-size", "int64_t", "1",
+           "Static batch size B=N.">,
+    Option<"enablePdl", "enable-pdl", "bool", "false",
+           "Include PDL overlap in candidate scoring.">,
+    Option<"gpuSpec", "gpu-spec", "std::string", "\"\"",
+           "GPU spec preset or JSON path.">,
+  ];
+  let dependentDialects = [
+    "IREE::LaserVLA::HAL::LaserHalDialect",
+  ];
+}
+
+def MegaKernelLiftPass :
+    Pass<"laser-vla-megakernel-lift", "mlir::ModuleOp"> {
+  let summary = "Lifts consecutive small-W_set <= L2_usable solver stages into laser_sched.mega_kernel_region.";
+  let options = [
+    Option<"gpuSpec", "gpu-spec", "std::string", "\"\"",
+           "GPU spec preset or JSON path.">,
+  ];
+  let dependentDialects = [
+    "IREE::LaserVLA::Sched::LaserSchedDialect",
+  ];
+}
+
 #endif // IREE_DIALECT_LASERVLA_PASSES

@@ -171,6 +171,20 @@ void buildLaserVLAOptimizationPipeline(OpPassManager &passManager,
     passManager.addPass(createQuantDomainPass(opts));
   }
   passManager.addPass(createStageFusionPass());
+  {
+    KernelCandidateSearchPassOptions opts;
+    opts.quantTier = options.quantTier;
+    opts.mxfp8MinM = options.mxfp8MinM;
+    opts.batchSize = options.batchSize;
+    opts.enablePdl = options.enablePdl;
+    opts.gpuSpec = options.gpuSpecPath;
+    passManager.addPass(createKernelCandidateSearchPass(opts));
+  }
+  {
+    MegaKernelLiftPassOptions opts;
+    opts.gpuSpec = options.gpuSpecPath;
+    passManager.addPass(createMegaKernelLiftPass(opts));
+  }
 }
 
 void registerLaserVLAPasses() {

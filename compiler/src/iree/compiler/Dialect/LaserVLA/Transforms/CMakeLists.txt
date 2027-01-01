@@ -21,7 +21,9 @@ iree_cc_library(
   SRCS
     "ConstantFoldPass.cpp"
     "FlowPrecision.cpp"
+    "KernelCandidateSearchPass.cpp"
     "LicmVlaPass.cpp"
+    "MegaKernelLiftPass.cpp"
     "Passes.cpp"
     "QuantDomainPass.cpp"
     "StageFusionPass.cpp"
