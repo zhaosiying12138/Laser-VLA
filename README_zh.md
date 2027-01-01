@@ -352,12 +352,10 @@ D_{\max}(f_{\mathrm{cam}}, H, K_{\mathrm{exec}}, T_{\mathrm{rtc}}, \Delta t_{\ma
 
 ```math
 N^{\ast} = \max\left\{
-  N \in \mathbb{Z}^{+} \;\middle|\;
-  \begin{aligned}
-    P_{90}(N) &\le D_{\max} \\
-    P_{95}(N) &\le D_{\max} \\
-    \mathrm{PeakVRAM}(N) &\le 24{,}463\,\mathrm{MiB}
-  \end{aligned}
+  N \in \mathbb{Z}^{+} \mid
+  P_{90}(N) \le D_{\max} \wedge
+  P_{95}(N) \le D_{\max} \wedge
+  \mathrm{PeakVRAM}(N) \le 24{,}463\,\mathrm{MiB}
 \right\}
 ```
 
