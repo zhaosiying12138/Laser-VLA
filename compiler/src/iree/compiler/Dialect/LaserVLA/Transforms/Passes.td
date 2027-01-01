@@ -179,4 +179,56 @@ def LowerLaserHalPass :
   ];
 }
 
+def LaserOrderFlowInitsPass :
+    Pass<"laser-vla-order-flow-inits", "mlir::ModuleOp"> {
+  let summary = "Orders @__laser_hal_cmd_* weight-hoisting initializers after independent flow initializers before Stream lowering.";
+  let dependentDialects = [
+    "IREE::Flow::FlowDialect",
+    "IREE::Util::UtilDialect",
+  ];
+}
+
+def LaserPrepareStreamCmdPass :
+    Pass<"laser-vla-prepare-stream-cmd", "mlir::ModuleOp"> {
+  let summary = "Marks stream.cmd.execute regions carrying @__laser_hal_cmd_* calls as one-shot direct-buffer CUDA graph command buffers.";
+  let dependentDialects = [
+    "IREE::Stream::StreamDialect",
+  ];
+}
+
+def LaserHalCmdRewritePass :
+    Pass<"laser-vla-rewrite-hal-cmds", "mlir::ModuleOp"> {
+  let summary = "Rewrites util.call @__laser_hal_cmd_* inside HAL command buffers into laser_hal.cmd_dispatch for @laser_hal.cmd_dispatch VM lowering.";
+  let options = [
+    Option<"forbidLlvmgpuPtx", "forbid-llvmgpu-ptx", "bool", "false",
+           "Fail compilation loudly if any IREE hal.executable (LLVMGPU PTX) survives.">,
+  ];
+  let dependentDialects = [
+    "IREE::LaserVLA::HAL::LaserHalDialect",
+    "IREE::HAL::HALDialect",
+    "IREE::Util::UtilDialect",
+  ];
+}
+
+def LaserArenaEmplacePass :
+    Pass<"laser-vla-emplace-arenas", "mlir::ModuleOp"> {
+  let summary = "Replaces steady-state hal.device.queue.alloca/dealloca with pre-allocated StaticArena subspans + queue barriers (0 runtime mallocs).";
+  let options = [
+    Option<"planOutPath", "plan-out", "std::string", "\"\"",
+           "Output file path for ExecutionPlan JSON.">,
+    Option<"quantTier", "quant-tier", "std::string", "\"mxfp8\"",
+           "Quantization tier recorded in ExecutionPlan.">,
+    Option<"enablePdl", "enable-pdl", "bool", "false",
+           "Whether PDL is enabled in ExecutionPlan.">,
+    Option<"batchSize", "batch-size", "int64_t", "1",
+           "Static batch size B=N.">,
+    Option<"gpuSpec", "gpu-spec", "std::string", "\"\"",
+           "GPU spec preset or JSON path.">,
+  ];
+  let dependentDialects = [
+    "IREE::HAL::HALDialect",
+    "IREE::Util::UtilDialect",
+  ];
+}
+
 #endif // IREE_DIALECT_LASERVLA_PASSES

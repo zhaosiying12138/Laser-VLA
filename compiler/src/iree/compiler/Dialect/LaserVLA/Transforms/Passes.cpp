@@ -217,6 +217,37 @@ void buildLaserVLAOptimizationPipeline(OpPassManager &passManager,
   }
 }
 
+void buildLaserVLAPlanningPipeline(OpPassManager &passManager,
+                                   const LaserVLAPipelineOptions &options) {
+  passManager.addPass(createLaserOrderFlowInitsPass());
+  // Formal verification check before Stream lowering; ensures any Flow-level
+  // invariants remain satisfied.
+  FormalVerifierPassOptions opts;
+  opts.gpuSpec = options.gpuSpecPath;
+  passManager.addPass(createFormalVerifierPass(opts));
+}
+
+void buildLaserVLAPreHalPassPipeline(OpPassManager &passManager,
+                                     const LaserVLAPipelineOptions &options) {
+  (void)options;
+  passManager.addPass(createLaserPrepareStreamCmdPass());
+}
+
+void buildLaserVLAHalPassPipeline(OpPassManager &passManager,
+                                  const LaserVLAPipelineOptions &options) {
+  LaserHalCmdRewritePassOptions opts;
+  opts.forbidLlvmgpuPtx = options.forbidLlvmgpuPtx;
+  // Forward private output buffers while allocation identities are explicit.
+  passManager.addPass(createLaserHalCmdRewritePass(opts));
+  LaserArenaEmplacePassOptions arena;
+  arena.planOutPath = options.planOutPath;
+  arena.quantTier = options.quantTier;
+  arena.batchSize = options.batchSize;
+  arena.enablePdl = options.enablePdl;
+  arena.gpuSpec = options.gpuSpecPath;
+  passManager.addPass(createLaserArenaEmplacePass(arena));
+}
+
 void buildLaserVLAMidLevelPassPipeline(OpPassManager &passManager,
                                        const LaserVLAPipelineOptions &options) {
   buildLaserVLAPreGlobalOptPipeline(passManager, options);
