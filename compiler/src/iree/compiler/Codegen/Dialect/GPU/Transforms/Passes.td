@@ -1,0 +1,79 @@
+// Copyright 2024 The IREE Authors
+//
+// Licensed under the Apache License v2.0 with LLVM Exceptions.
+// See https://llvm.org/LICENSE.txt for license information.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+#ifndef IREE_CODEGEN_DIALECT_GPU_TRANSFORMS_PASSES
+#define IREE_CODEGEN_DIALECT_GPU_TRANSFORMS_PASSES
+
+include "mlir/Pass/PassBase.td"
+
+def DistributeInnerTiledToLanesPass :
+    InterfacePass<"iree-gpu-distribute-inner-tiled-to-lanes", "mlir::FunctionOpInterface"> {
+  let summary = "Distributes iree_codegen.inner_tiled ops to lanes";
+  let dependentDialects = [
+    "::mlir::arith::ArithDialect",
+    "::mlir::affine::AffineDialect",
+    "::mlir::gpu::GPUDialect",
+    "::mlir::scf::SCFDialect",
+    "::mlir::tensor::TensorDialect",
+  ];
+}
+
+def ExpandUndistributedInnerTilesPass :
+    InterfacePass<"iree-gpu-expand-undistributed-inner-tiles", "mlir::FunctionOpInterface"> {
+  let summary = "Expands the inner dimensions of iree_codegen.inner_tiled ops to match the thread layout";
+  let dependentDialects = [
+    "::mlir::tensor::TensorDialect",
+    "::mlir::iree_compiler::IREE::GPU::IREEGPUDialect",
+  ];
+  let options = [
+    Option<"expandInputs", "expand-inputs",
+      "bool", /*default=*/"true",
+      "Expand the inner dimensions for the input operands of the inner_tiled ops.">,
+    Option<"expandOutputs", "expand-outputs",
+      "bool", /*default=*/"true",
+      "Expand the inner dimensions for the output operands and results of the inner_tiled ops.">,
+  ];
+}
+
+def LowerIREEGPUOpsPass :
+    InterfacePass<"iree-gpu-lower-ops", "mlir::FunctionOpInterface"> {
+  let summary = "Post bufferization lowerings of iree_gpu ops before late lowerings";
+  let dependentDialects = [
+    "::mlir::gpu::GPUDialect",
+    "::mlir::iree_compiler::IREE::Util::UtilDialect",
+    "::mlir::ub::UBDialect",
+  ];
+}
+
+def UnrollToIntrinsicsPass :
+    InterfacePass<"iree-gpu-unroll-to-intrinsics", "mlir::FunctionOpInterface"> {
+  let summary = "Unrolls iree_gpu.multi_mma ops to their inner vector size.";
+  let dependentDialects = [
+    "::mlir::arith::ArithDialect",
+    "::mlir::iree_compiler::IREE::Util::UtilDialect",
+    "::mlir::ub::UBDialect",
+    "::mlir::vector::VectorDialect",
+  ];
+}
+
+def ConvertForallToGenericNestGPUPass :
+    InterfacePass<"iree-gpu-convert-forall-to-generic-nest",
+                  "mlir::FunctionOpInterface"> {
+  let summary = "Converts scf.forall ops with GPU mapping to pcf.generic";
+  let description = [{
+    Converts scf.forall ops with gpu.thread mapping to nested pcf.generic ops
+    using subgroup (outer) and lane (inner) scopes.
+  }];
+  let dependentDialects = [
+    "::mlir::iree_compiler::IREE::PCF::PCFDialect",
+    "::mlir::iree_compiler::IREE::GPU::IREEGPUDialect",
+    "::mlir::arith::ArithDialect",
+    "::mlir::affine::AffineDialect",
+    "::mlir::scf::SCFDialect",
+  ];
+}
+
+#endif // IREE_CODEGEN_DIALECT_GPU_TRANSFORMS_PASSES

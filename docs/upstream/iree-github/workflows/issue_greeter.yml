@@ -1,0 +1,44 @@
+# Copyright 2026 The IREE Authors
+#
+# Licensed under the Apache License v2.0 with LLVM Exceptions.
+# See https://llvm.org/LICENSE.txt for license information.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+name: Issue Greeter
+
+on:
+  issues:
+    types:
+      - opened
+
+permissions: {}
+
+jobs:
+  issue-greeter:
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    container:
+      # Update both greeters together. Edit greetings in
+      # https://github.com/iree-org/base-docker-images/blob/main/build_tools/github_automation.py
+      image: ghcr.io/iree-org/github_automation@sha256:5a9aa00017bb752e2ab6d3cfa003ea73b04af61d99baa56e59ad65c1ba37c64b
+    # Only comment on issues opened by someone new to IREE or to GitHub as a whole.
+    if: >-
+      github.repository == 'iree-org/iree' &&
+      github.event.issue.author_association != 'COLLABORATOR' &&
+      github.event.issue.author_association != 'CONTRIBUTOR' &&
+      github.event.issue.author_association != 'MANNEQUIN' &&
+      github.event.issue.author_association != 'MEMBER' &&
+      github.event.issue.author_association != 'OWNER'
+    steps:
+      - name: Greet first-time contributor
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+        run: |
+          github-automation.py \
+            --token "$GH_TOKEN" \
+            issue-greeter \
+            --issue-number "$ISSUE_NUMBER" \
+            --author "$ISSUE_AUTHOR"

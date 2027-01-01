@@ -1,0 +1,4 @@
+# Locally captured snapshots and expansions (capture_sysfs.sh default output)
+# are not checked in; curated manifests like arm64_pixel6_tensor.sysfs.txt are
+# committed as plain text.
+captured_*

@@ -1,0 +1,69 @@
+name: Oneshot candidate release
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: The type of build version to produce
+        type: choice
+        options:
+          - rc
+          - dev
+          - stable
+        default: "rc"
+
+permissions:
+  contents: read
+
+jobs:
+  tag_release:
+    name: "Tag candidate release"
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checking out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.WRITE_ACCESS_TOKEN }}
+          persist-credentials: false
+
+      # candidate_release.yml computes the package versions from the tag.
+      - name: Compute version
+        env:
+          # The version scripts take the build type as a flag: -stable, -rc or
+          # -dev.
+          BUILD_TYPE: ${{ inputs.build_type }}
+        run: |
+          git fetch --depth=1 origin +refs/tags/*:refs/tags/*
+
+          # common version + tag
+          package_version="$(python3 build_tools/python_deploy/compute_common_version.py "-${BUILD_TYPE}")"
+          tag_name="iree-${package_version}"
+          echo "tag_name=${tag_name}" >> $GITHUB_ENV
+
+          # legacy package version (for iree-tools-{tf,tflite})
+          legacy_package_version="$(printf '%(%Y%m%d)T.${{ github.run_number }}')"
+          echo "legacy_package_version=${legacy_package_version}" >> $GITHUB_ENV
+
+      - name: Updating candidate tag
+        run: |
+          git tag "${tag_name}"
+
+      - name: Pushing changes
+        uses: ad-m/github-push-action@881a6320fdb16eb5318c5054f31c218aec2b324c # v1.3.0
+        with:
+          github_token: ${{ secrets.WRITE_ACCESS_TOKEN }}
+          branch: ${{ github.ref_name }}
+          tags: true
+
+      # Runs the release at the tag, so that it builds the tagged commit.
+      - name: "Invoke workflow :: Candidate Release"
+        uses: benc-uk/workflow-dispatch@d004979be141727c7a17c28f603e2facc40d0855 # v1.3.3
+        with:
+          workflow: candidate_release.yml
+          token: ${{ secrets.WRITE_ACCESS_TOKEN }}
+          ref: "${{ env.tag_name }}"
+          inputs: |
+            {
+              "package_suffix": "",
+              "legacy_package_version": "${{ env.legacy_package_version }}"
+            }

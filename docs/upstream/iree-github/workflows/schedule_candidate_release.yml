@@ -1,0 +1,80 @@
+name: Schedule candidate release
+
+on:
+  # Scheduled for 10:00 PM PST
+  schedule:
+    - cron: "0 5 * * *"
+
+  workflow_dispatch:
+    inputs:
+      release-commit:
+        description: "Explicit commit to release at (overrides green commit check)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  tag_release:
+    if: ${{ github.repository_owner == 'iree-org' || github.event_name != 'schedule' }}
+    name: "Tag candidate release"
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read  # get_latest_green.sh lists ci.yml runs.
+    steps:
+      - name: Checking out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.WRITE_ACCESS_TOKEN }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Checkout the most recent green commit
+        id: last_green_commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_COMMIT: ${{ github.event.inputs.release-commit }}
+        run: |
+          if [ -z "${RELEASE_COMMIT}" ]; then
+            release_commit="$(./build_tools/scripts/get_latest_green.sh)"
+          else
+            release_commit="${RELEASE_COMMIT}"
+          fi
+          git checkout "${release_commit}"
+          echo "release-commit=${release_commit}" >> "${GITHUB_OUTPUT}"
+
+      # candidate_release.yml computes the package versions from the tag.
+      - name: Compute version
+        run: |
+          # common version + tag
+          package_version="$(python3 build_tools/python_deploy/compute_common_version.py -rc)"
+          tag_name="iree-${package_version}"
+          echo "tag_name=${tag_name}" >> $GITHUB_ENV
+
+          # legacy package version (for iree-tools-{tf,tflite})
+          legacy_package_version="$(printf '%(%Y%m%d)T.${{ github.run_number }}')"
+          echo "legacy_package_version=${legacy_package_version}" >> $GITHUB_ENV
+
+      - name: Updating candidate tag
+        run: |
+          git tag "${tag_name}"
+
+      - name: Pushing changes
+        env:
+          GH_TOKEN: ${{ secrets.WRITE_ACCESS_TOKEN }}
+        run: git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "${tag_name}"
+
+      # Runs the release at the tag, so that it builds the tagged commit.
+      - name: "Invoke workflow :: Candidate Release"
+        uses: benc-uk/workflow-dispatch@d004979be141727c7a17c28f603e2facc40d0855 # v1.3.3
+        with:
+          workflow: candidate_release.yml
+          token: ${{ secrets.WRITE_ACCESS_TOKEN }}
+          ref: "${{ env.tag_name }}"
+          inputs: |
+            {
+              "package_suffix": "",
+              "legacy_package_version": "${{ env.legacy_package_version }}"
+            }
