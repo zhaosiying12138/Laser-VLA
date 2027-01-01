@@ -339,10 +339,27 @@ LD_LIBRARY_PATH=/usr/lib/wsl/lib:${PWD}/build:${LD_LIBRARY_PATH:-} .venv/bin/pyt
 
 ### 7.2 真机参数化 RTC 截止时间（`D_max`）与 `30 fps` / `60 fps` 容量 `N*`
 
-Laser-VLA 摒弃脱离物理控制环的 `P50 < 150 ms` 经验阈值，直接由相机频率 $f_{\text{cam}}$、动作视野 $H$、重请求间隔步数 $K_{\text{exec}}$、控制周期 $\Delta t_{\text{act}}$ 与 RTC 通信余量 $T_{\text{rtc}}$ 推导物理截止期 $D_{\max}$，并按 **`P90`/`P95` 双重尾延迟达标**统计静态多机容量 $N^*$：
+实时分块控制（RTC）的截止时间 $D_{\max}$ 取决于相机频率 $f_{\mathrm{cam}}$、动作视野 $H$、每次请求执行的步数 $K_{\mathrm{exec}}$、控制周期 $\Delta t_{\mathrm{act}}$ 和 RTC 通信预留时间 $T_{\mathrm{rtc}}$。两个时间窗口中较短的一个决定截止时间。
 
-$$D_{\max}(f_{\text{cam}}, H, K_{\text{exec}}, T_{\text{rtc}}, \Delta t_{\text{act}}) = \min\!\Big(K_{\text{exec}} \cdot \Delta t_{\text{act}} - T_{\text{rtc}},\; (H - K_{\text{exec}}) \cdot \Delta t_{\text{act}} - T_{\text{rtc}}\Big)$$
-$$N^* = \max\Big\{ N \in \mathbb{Z}^+ \;\Big|\; P_{90}(N) \le D_{\max} \;\wedge\; P_{95}(N) \le D_{\max} \;\wedge\; \text{PeakVRAM}(N) \le 24,463\,\text{MiB} \Big\}$$
+```math
+D_{\max}(f_{\mathrm{cam}}, H, K_{\mathrm{exec}}, T_{\mathrm{rtc}}, \Delta t_{\mathrm{act}}) = \min\left(
+  K_{\mathrm{exec}} \cdot \Delta t_{\mathrm{act}} - T_{\mathrm{rtc}},
+  \;(H - K_{\mathrm{exec}}) \cdot \Delta t_{\mathrm{act}} - T_{\mathrm{rtc}}
+\right)
+```
+
+并发容量 $N^{\ast}$ 是同时满足 P90 和 P95 延迟约束，且峰值显存不超过 24,463 MiB 的最大机器人数量。
+
+```math
+N^{\ast} = \max\left\{
+  N \in \mathbb{Z}^{+} \;\middle|\;
+  \begin{aligned}
+    P_{90}(N) &\le D_{\max} \\
+    P_{95}(N) &\le D_{\max} \\
+    \mathrm{PeakVRAM}(N) &\le 24{,}463\,\mathrm{MiB}
+  \end{aligned}
+\right\}
+```
 
 - **Profile A — 标准 `30 fps`（`f_cam = 30.0 Hz`, `T_rtc = 10.0 ms`）**：`D_max = 110.00 ms`（`wall-oss-0.5` / `wall-oss-1.0-nano`）、`150.00 ms`（`gr00t`）、`123.33 ms`（`pi-0.5`）。
 - **Profile B — 生产级 `60 fps`（`f_cam = 60.0 Hz`, `T_rtc = 8.0 ms`）**：`D_max = 75.33 ms`（`wall-oss-0.5` / `wall-oss-1.0-nano`）、`92.00 ms`（`gr00t`）、`42.00 ms`（`pi-0.5`）。

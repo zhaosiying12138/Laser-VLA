@@ -339,10 +339,27 @@ Compiler generality and monolithic kernels involve different tradeoffs. Laser-VL
 
 ### 7.2 Parameterized Real-Robot RTC Deadline (`D_max`) & `30 fps` / `60 fps` `N*` Capacity
 
-Rather than ad-hoc `P50 < 150 ms` heuristics, Laser-VLA derives the physical Real-Time Chunking (RTC) deadline `D_max` directly from camera rate $f_{\text{cam}}$, action horizon $H$, execution steps per re-request $K_{\text{exec}}$, control period $\Delta t_{\text{act}}$, and RTC reserve $T_{\text{rtc}}$:
+The Real-Time Chunking (RTC) deadline $D_{\max}$ depends on the camera rate $f_{\mathrm{cam}}$, action horizon $H$, steps executed per request $K_{\mathrm{exec}}$, control period $\Delta t_{\mathrm{act}}$ and RTC reserve $T_{\mathrm{rtc}}$. The shorter of the two time windows sets the deadline.
 
-$$D_{\max}(f_{\text{cam}}, H, K_{\text{exec}}, T_{\text{rtc}}, \Delta t_{\text{act}}) = \min\!\Big(K_{\text{exec}} \cdot \Delta t_{\text{act}} - T_{\text{rtc}},\; (H - K_{\text{exec}}) \cdot \Delta t_{\text{act}} - T_{\text{rtc}}\Big)$$
-$$N^* = \max\Big\{ N \in \mathbb{Z}^+ \;\Big|\; P_{90}(N) \le D_{\max} \;\wedge\; P_{95}(N) \le D_{\max} \;\wedge\; \text{PeakVRAM}(N) \le 24,463\,\text{MiB} \Big\}$$
+```math
+D_{\max}(f_{\mathrm{cam}}, H, K_{\mathrm{exec}}, T_{\mathrm{rtc}}, \Delta t_{\mathrm{act}}) = \min\left(
+  K_{\mathrm{exec}} \cdot \Delta t_{\mathrm{act}} - T_{\mathrm{rtc}},
+  \;(H - K_{\mathrm{exec}}) \cdot \Delta t_{\mathrm{act}} - T_{\mathrm{rtc}}
+\right)
+```
+
+The capacity $N^{\ast}$ is the largest positive number of robots for which both tail latencies meet the deadline and peak GPU memory stays within the 24,463 MiB budget.
+
+```math
+N^{\ast} = \max\left\{
+  N \in \mathbb{Z}^{+} \;\middle|\;
+  \begin{aligned}
+    P_{90}(N) &\le D_{\max} \\
+    P_{95}(N) &\le D_{\max} \\
+    \mathrm{PeakVRAM}(N) &\le 24{,}463\,\mathrm{MiB}
+  \end{aligned}
+\right\}
+```
 
 - **Profile A — `30 fps` (`f_cam = 30.0 Hz`, `T_rtc = 10.0 ms`)**: `D_max = 110.00 ms` (`wall-oss-0.5` / `wall-oss-1.0-nano`), `150.00 ms` (`gr00t`), `123.33 ms` (`pi-0.5`).
 - **Profile B — `60 fps` (`f_cam = 60.0 Hz`, `T_rtc = 8.0 ms`)**: `D_max = 75.33 ms` (`wall-oss-0.5` / `wall-oss-1.0-nano`), `92.00 ms` (`gr00t`), `42.00 ms` (`pi-0.5`).
