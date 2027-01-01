@@ -21,6 +21,7 @@ iree_cc_library(
     "ConstantFoldPass.cpp"
     "LicmVlaPass.cpp"
     "Passes.cpp"
+    "StateLiftPass.cpp"
     "VlaStructureLiftPass.cpp"
   DEPS
     ::PassesIncGen

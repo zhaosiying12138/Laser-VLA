@@ -43,6 +43,7 @@ void buildLaserVLAOptimizationPipeline(OpPassManager &passManager,
     opts.strictCompleteness = options.strictCompleteness;
     passManager.addPass(createVlaStructureLiftPass(opts));
   }
+  passManager.addPass(createStateLiftPass());
 }
 
 void registerLaserVLAPasses() {

@@ -42,4 +42,13 @@ def LicmVlaPass :
   ];
 }
 
+def StateLiftPass :
+    Pass<"laser-vla-state-lift", "mlir::ModuleOp"> {
+  let summary = "Lifts loop-carried and recurrent states into laser_state regions with RAW/WAR/WAW hazard metadata.";
+  let dependentDialects = [
+    "IREE::LaserVLA::State::LaserStateDialect",
+    "IREE::LaserVLA::Sched::LaserSchedDialect",
+  ];
+}
+
 #endif // IREE_DIALECT_LASERVLA_PASSES
